@@ -72,6 +72,13 @@
 [data-theme='light'] {
   --ch-ink: var(--ch-ink-light);
 }
+/* An element with a channel colour of its own (the apply screen's cards) picks its ink here, not from :root's */
+.tinted {
+  --ch-ink: var(--ch-ink-dark);
+}
+[data-theme='light'] .tinted {
+  --ch-ink: var(--ch-ink-light);
+}
 
 @theme inline {
   --color-bg: var(--bg);

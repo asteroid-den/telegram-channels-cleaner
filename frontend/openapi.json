@@ -4881,6 +4881,57 @@
               }
             ],
             "title": "Successor Name"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ChatKind"
+          },
+          "username": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Username"
+          },
+          "members_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Members Count"
+          },
+          "unread_count": {
+            "type": "integer",
+            "title": "Unread Count"
+          },
+          "last_post_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Post At"
+          },
+          "pulse": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Pulse"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -4896,7 +4947,13 @@
           "reverts",
           "role",
           "color_index",
-          "successor_name"
+          "successor_name",
+          "kind",
+          "username",
+          "members_count",
+          "unread_count",
+          "last_post_at",
+          "pulse"
         ],
         "title": "ApplyItem"
       },

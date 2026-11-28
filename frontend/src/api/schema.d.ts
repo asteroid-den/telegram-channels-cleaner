@@ -800,6 +800,16 @@ export interface components {
             color_index: number;
             /** Successor Name */
             successor_name: string | null;
+            kind: components["schemas"]["ChatKind"];
+            /** Username */
+            username: string | null;
+            /** Members Count */
+            members_count: number | null;
+            /** Unread Count */
+            unread_count: number;
+            /** Last Post At */
+            last_post_at: string | null;
+            pulse: components["schemas"]["Pulse"] | null;
         };
         /** ApplyJobRunningError */
         ApplyJobRunningError: {

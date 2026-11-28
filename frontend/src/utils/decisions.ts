@@ -83,3 +83,26 @@ export const soft = (decision: Decision) => SOFT[DECISIONS[decision].tone]
 export const fill = (decision: Decision) => FILL[DECISIONS[decision].tone]
 export const strong = (decision: Decision) => STRONG[DECISIONS[decision].tone]
 export const outline = (decision: Decision) => OUTLINE[DECISIONS[decision].tone]
+
+/** Just the tone's text colour. */
+export const TEXT: Record<Tone, string> = {
+  success: 'text-success',
+  danger: 'text-danger',
+  warn: 'text-warn',
+  accent: 'text-accent',
+  muted: 'text-muted',
+}
+
+/** Decisions that leave the chat: their cards go the way a left swipe went. */
+export const LEAVING: ReadonlySet<Decision> = new Set(['unsubscribe', 'transfer', 'delete'])
+
+/**
+ * How the apply screen shows a queued decision. A "keep" or "later" there only takes back a mute or archive applied
+ * earlier, so it reads as that.
+ */
+export function applyLook(decision: Decision): { tone: Tone; icon: IconName; label: string } {
+  if (decision === 'keep' || decision === 'skip')
+    return { tone: 'muted', icon: 'undo', label: 'review.revert' }
+  const meta = DECISIONS[decision]
+  return { tone: meta.tone, icon: meta.icon, label: meta.label }
+}

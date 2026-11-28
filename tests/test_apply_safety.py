@@ -89,3 +89,22 @@ async def test_a_decision_changed_under_the_job_is_not_acted_on(
     assert (kept.decision, kept.status) == (Decision.KEEP, "applied")
     assert channel is not None
     assert not channel.gone
+
+
+async def test_apply_items_carry_the_cards_facts(client: httpx.AsyncClient, ctx: AppContext, left: list[int]) -> None:
+    await login(client, ctx)
+    # the cards as the deck showed them, full info and pulse included
+    ids = [item["id"] for item in (await get_json(client, "/api/channels"))["items"][:2]]
+    channels = {cid: await get_json(client, f"/api/channels/{cid}/full") for cid in ids}
+    queued = await queue_unsubscribes(client, 2)
+
+    started = (await client.post("/api/apply")).json()
+    await wait_for(lambda: apply_finished(ctx))
+
+    for item in started["items"]:
+        card = channels[item["channel_id"]]
+        assert item["channel_id"] in queued
+        assert card["pulse"] is not None
+
+        for key in ("kind", "username", "members_count", "unread_count", "last_post_at", "pulse"):
+            assert item[key] == card[key], key

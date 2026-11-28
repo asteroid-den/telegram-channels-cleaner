@@ -14,6 +14,7 @@ from channels_cleaner.database import DAO, DatabaseManager, utc_now
 from channels_cleaner.enums import (
     LEAVING_ACTIONS,
     ApplyStatus,
+    ChatKind,
     ChatRole,
     Decision,
     DecisionStatus,
@@ -67,6 +68,14 @@ class ApplyItem:
     retry_after: int | None = None
     #: the transfer itself went through, only the leave is left (a retry must not transfer again)
     transferred: bool = False
+    # What the deck's card showed, for the apply screen's own cards: read from the database, never from Telegram
+    kind: ChatKind = ChatKind.CHANNEL
+    username: str | None = None
+    members_count: int | None = None
+    unread_count: int = 0
+    #: ISO 8601, so the event stream sends it as the API does
+    last_post_at: str | None = None
+    pulse: dict[str, Any] | None = None
 
 
 @dataclass(slots=True)
@@ -157,6 +166,12 @@ class ApplyService:
                     color_index=color_index(channel.channel_id, channel.color),
                     successor_id=decision.successor_id,
                     successor_name=decision.successor_name,
+                    kind=channel.kind,
+                    username=channel.username,
+                    members_count=channel.members_count,
+                    unread_count=channel.unread_count,
+                    last_post_at=channel.last_post_at.isoformat() if channel.last_post_at else None,
+                    pulse=channel.pulse,
                 )
                 for channel, decision in pending
             ],
