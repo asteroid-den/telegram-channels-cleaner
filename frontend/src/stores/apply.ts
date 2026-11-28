@@ -20,6 +20,8 @@ const IDLE: ApplyState = {
 export const useApplyStore = defineStore('apply', () => {
   const state = ref<ApplyState>({ ...IDLE })
   const cancelling = ref(false)
+  /** The job was just started here: the apply screen opens with the pack being torn (not on a reload or another device). */
+  const introPending = ref(false)
   let stop: (() => void) | null = null
 
   const running = computed(() => state.value.status === 'running')
@@ -96,6 +98,7 @@ export const useApplyStore = defineStore('apply', () => {
       password: opts.password || null,
       confirm_deletions: opts.confirmDeletions ?? false,
     })
+    introPending.value = state.value.status === 'running'
   }
 
   async function cancel() {
@@ -103,5 +106,16 @@ export const useApplyStore = defineStore('apply', () => {
     await api.post('/api/apply/cancel')
   }
 
-  return { state, cancelling, running, progress, connect, refresh, disconnect, start, cancel }
+  return {
+    state,
+    cancelling,
+    introPending,
+    running,
+    progress,
+    connect,
+    refresh,
+    disconnect,
+    start,
+    cancel,
+  }
 })
