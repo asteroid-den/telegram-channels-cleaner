@@ -232,6 +232,13 @@ class ApplyItem(BaseModel):
     role: ChatRole
     color_index: int
     successor_name: str | None
+    kind: ChatKind
+    username: str | None
+    members_count: int | None
+    unread_count: int
+    last_post_at: datetime | None
+    #: as the deck's card had it; None when the card never got that far
+    pulse: Pulse | None
 
 
 class ApplyState(BaseModel):
