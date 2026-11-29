@@ -8,10 +8,10 @@ network can be let in on demand (paired by QR, see Safety).
 
 Talk to the user in **Russian**. Code, comments, commits and README are in English.
 
-## Repo state (as of 2026-11-26)
+## Repo state (as of 2026-11-29)
 
 - **Released and public** (since 2026-11-17). Repo `asteroid-den/telegram-channels-cleaner` (was
-  `channels-cleaner-userbot`); PyPI `telegram-channels-cleaner` 1.0.2–1.7.0, image
+  `channels-cleaner-userbot`); PyPI `telegram-channels-cleaner` 1.0.2–2.0.0, image
   `ghcr.io/asteroid-den/telegram-channels-cleaner` (amd64+arm64, public). 1.0.0/1.0.1 shipped as
   `channels-cleaner`; that PyPI project is gone. Their user data dir was `channels-cleaner`: `config.py` moves it to
   `telegram-channels-cleaner` on first start. Tag `v0.9.0` = the old generic UI (local only).
@@ -23,8 +23,8 @@ Talk to the user in **Russian**. Code, comments, commits and README are in Engli
   for that push; **never push tags** — the user tags releases (`release.yml` checks the tag
   against `__version__`, publishes to PyPI via trusted publishing, then GHCR).
 - History was rewritten once to drop co-author trailers (PR #1 closed by the force-push).
-- Next on the plan: phone access (pairing QR + cookie, mobile layout with mockups first). Done before it:
-  README with mock-mode screenshots, public repo, supergroups, archive filter, settings menu, managed chats.
+- 2.0.0: phone access (pairing QR + cookie, mobile layout), managed chats, the apply screen as a stack, search.
+  Next on the plan: the rest of the frontend audit (a general fetch timeout and smaller items) after the release.
 - Commit author email = personal gmail from global git config (already public); keep it.
 - `mockups/` — static HTML mockups. Ignored via `.git/info/exclude`, not committed.
 - `data/` — local sessions/DB/media (gitignored). Contains the user's mock DB from earlier runs.
@@ -272,6 +272,12 @@ scroll (the review's Apply button, changed by typing the 2FA password, stayed bl
 redrawing the footer didn't help). Nothing with a text field is fixed to the bottom either: the review's footer is part
 of the page on a phone (`max-md:static`, `mt-auto`); the loupe opens on a long press of the progress bar (a tap there does nothing)
 and stays until a tap elsewhere or on an avatar.
+Apply screen (B2 "stack", `components/apply/`): the queued cards as a centred stack (C2 pose: each card behind sits
+10 px lower and 3.5% smaller, only its channel-coloured edge showing), the same on a phone. For a job started from this
+tab (`apply.introPending`, not with reduced motion) the cards' lower halves (`ApplyStub`) tear off along the
+perforation (`utils/tear.ts`, rAF physics) while the pile is squared up, then it fans out. A done card is held
+stamped for a moment and flies the way its swipe went (leaving actions left, the rest up); a failed one shakes into
+the "failed" pile. The header count moves when a card leaves the stack; one "retry failed" button goes to review.
 
 The user rejected the retro "press" look; wants modern digital but not generic SaaS.
 **For any visual change: render 2–3 mockups and let the user pick before implementing.**
