@@ -55,15 +55,18 @@ You need Python 3.12+ and either [uv](https://docs.astral.sh/uv/) or [pipx](http
 The package includes the built UI, so no Node.js is required.
 
 ```bash
-uvx telegram-channels-cleaner
+uvx telegram-channels-cleaner@latest
 ```
 
-or install it once and run it whenever you like:
+(`@latest` makes uvx check for a new version; without it, uvx keeps running the one it cached the
+first time.) Or install it once and run it whenever you like:
 
 ```bash
 pipx install telegram-channels-cleaner
 telegram-channels-cleaner
 ```
+
+Update it with `pipx upgrade telegram-channels-cleaner`.
 
 A browser tab opens at <http://127.0.0.1:8765>. On your phone, open Telegram →
 **Settings → Devices → Link Desktop Device** and scan the QR code. You can also log in with a
@@ -88,9 +91,9 @@ docker run --rm -p 127.0.0.1:8765:8765 -v telegram-channels-cleaner:/data \
   ghcr.io/asteroid-den/telegram-channels-cleaner:latest
 ```
 
-Then open <http://127.0.0.1:8765>. Or from a checkout: `docker compose up -d`. Keep the
-`127.0.0.1:` part of the port mapping: the UI has no password, and whoever can open it can act
-on your Telegram account.
+Then open <http://127.0.0.1:8765>. To update, `docker pull` the image first. Or from a checkout:
+`docker compose up -d`. Keep the `127.0.0.1:` part of the port mapping: the UI has no password,
+and whoever can open it can act on your Telegram account.
 
 The image has a health check (`docker ps` shows `healthy` once the app answers). It looks at
 `CC_PORT`, so change the port with that variable rather than a `--port` flag.
