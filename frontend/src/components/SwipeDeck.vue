@@ -298,7 +298,7 @@ defineExpose({ fling, busy, preview })
         <ChannelCard :channel="channel" />
         <div
           v-if="stamp"
-          class="pointer-events-none absolute z-10 flex items-center gap-2 rounded-lg border-2 bg-surface-2 px-3 py-1.5 font-mono text-lg font-bold tracking-wide uppercase"
+          class="stamp pointer-events-none absolute z-10 flex items-center gap-2 rounded-lg border-2 bg-surface-2 px-3 py-1.5 font-mono text-lg font-bold tracking-wide uppercase"
           :class="[outline(stamp.decision), STAMP_POS[stamp.decision]]"
           :style="{ opacity: stamp.strength }"
         >
@@ -317,5 +317,14 @@ defineExpose({ fling, busy, preview })
    its shadow and the glow behind it) on every frame of a drag. A blurred backdrop on the stamp did the same */
 .card-layer {
   will-change: transform;
+  /* Firefox on Android drew a tilted card anew on every frame of a drag and missed half the frames; as a 3D context
+     it draws it once and turns the picture (measured on a phone: 44% of frames on time, 99% with it). Nothing in
+     the card leaves its plane, so it looks the same */
+  transform-style: preserve-3d;
+}
+/* The stamp fades in with every move of a drag: drawn into the card's layer, it had the whole card redrawn each
+   frame (seen in Chrome) */
+.stamp {
+  will-change: opacity;
 }
 </style>
