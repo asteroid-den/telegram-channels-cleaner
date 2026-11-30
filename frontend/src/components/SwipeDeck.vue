@@ -190,30 +190,17 @@ function onPointerCancel(e: PointerEvent) {
   dy.value = 0
 }
 
-let moveFrame = 0
-let lastMove: { x: number; y: number } | null = null
-
 function onPointerMove(e: PointerEvent) {
   if (!dragging.value || e.pointerId !== pointerId) return
-  // One update per frame: a mouse or a pen can report several moves in one
-  lastMove = { x: e.clientX, y: e.clientY }
-  moveFrame ||= requestAnimationFrame(applyMove)
-}
-
-function applyMove() {
-  moveFrame = 0
-  if (!dragging.value || !lastMove) return
-  dx.value = lastMove.x - start.x
-  dy.value = Math.max(-40, lastMove.y - start.y) // only "down" is meaningful vertically
+  // Applied at once: browsers already send at most one move per frame. Put off to the next animation frame, the
+  // card lagged a frame behind in Firefox (its moves come after that frame's callbacks), and only now and then
+  // didn't, so its steps were uneven
+  dx.value = e.clientX - start.x
+  dy.value = Math.max(-40, e.clientY - start.y) // only "down" is meaningful vertically
 }
 
 function onPointerUp(e: PointerEvent) {
   if (!dragging.value || e.pointerId !== pointerId) return
-  // The last move counts even if its frame hasn't come yet
-  if (moveFrame) {
-    cancelAnimationFrame(moveFrame)
-    applyMove()
-  }
   dragging.value = false
   pointerId = null
   const elapsed = Math.max(1, performance.now() - start.t)
@@ -311,7 +298,7 @@ defineExpose({ fling, busy, preview })
         <ChannelCard :channel="channel" />
         <div
           v-if="stamp"
-          class="pointer-events-none absolute z-10 flex items-center gap-2 rounded-lg border-2 bg-surface-2 px-3 py-1.5 font-mono text-lg font-bold tracking-wide uppercase"
+          class="stamp pointer-events-none absolute z-10 flex items-center gap-2 rounded-lg border-2 bg-surface-2 px-3 py-1.5 font-mono text-lg font-bold tracking-wide uppercase"
           :class="[outline(stamp.decision), STAMP_POS[stamp.decision]]"
           :style="{ opacity: stamp.strength }"
         >
@@ -330,5 +317,14 @@ defineExpose({ fling, busy, preview })
    its shadow and the glow behind it) on every frame of a drag. A blurred backdrop on the stamp did the same */
 .card-layer {
   will-change: transform;
+  /* Firefox on Android drew a tilted card anew on every frame of a drag and missed half the frames; as a 3D context
+     it draws it once and turns the picture (measured on a phone: 44% of frames on time, 99% with it). Nothing in
+     the card leaves its plane, so it looks the same */
+  transform-style: preserve-3d;
+}
+/* The stamp fades in with every move of a drag: drawn into the card's layer, it had the whole card redrawn each
+   frame (seen in Chrome) */
+.stamp {
+  will-change: opacity;
 }
 </style>
