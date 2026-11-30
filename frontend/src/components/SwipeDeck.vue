@@ -190,30 +190,17 @@ function onPointerCancel(e: PointerEvent) {
   dy.value = 0
 }
 
-let moveFrame = 0
-let lastMove: { x: number; y: number } | null = null
-
 function onPointerMove(e: PointerEvent) {
   if (!dragging.value || e.pointerId !== pointerId) return
-  // One update per frame: a mouse or a pen can report several moves in one
-  lastMove = { x: e.clientX, y: e.clientY }
-  moveFrame ||= requestAnimationFrame(applyMove)
-}
-
-function applyMove() {
-  moveFrame = 0
-  if (!dragging.value || !lastMove) return
-  dx.value = lastMove.x - start.x
-  dy.value = Math.max(-40, lastMove.y - start.y) // only "down" is meaningful vertically
+  // Applied at once: browsers already send at most one move per frame. Put off to the next animation frame, the
+  // card lagged a frame behind in Firefox (its moves come after that frame's callbacks), and only now and then
+  // didn't, so its steps were uneven
+  dx.value = e.clientX - start.x
+  dy.value = Math.max(-40, e.clientY - start.y) // only "down" is meaningful vertically
 }
 
 function onPointerUp(e: PointerEvent) {
   if (!dragging.value || e.pointerId !== pointerId) return
-  // The last move counts even if its frame hasn't come yet
-  if (moveFrame) {
-    cancelAnimationFrame(moveFrame)
-    applyMove()
-  }
   dragging.value = false
   pointerId = null
   const elapsed = Math.max(1, performance.now() - start.t)
