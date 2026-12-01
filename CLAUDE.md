@@ -143,7 +143,12 @@ Safety (2026-11-20, after an audit run from the mercury session):
   On the LAN listener the guard wants Host == that address and the `cc_device` cookie of a paired device (sha256 in
   `devices`, kept in memory, last visit written at most once a minute); strangers get only the SPA's GETs,
   `/api/health`, `GET /api/pairing`, `POST /api/pairing/claim` (else 401 `device_not_paired`). `/api/network/*` is
-  `computer_only` (403 from the LAN). Phone cameras open a scanned link only with a domain (a bare IP is just copied,
+  `computer_only` (403 from the LAN), and so is what sends Telegram secrets over the LAN's plain http or can't be
+  taken back (audit 2026-12-01): every login step, logout, account add/switch, and `POST /apply` with a password or
+  `confirm_deletions` (without them a phone applies the rest, transfers/deletions wait). Owner decisions stay allowed
+  from a phone (they only queue). `/docs`, `/redoc`, `/openapi.json` aren't served on the LAN. The client turns
+  `computer_only` into `phone.computerOnly` text. Access comes back on at start only at the address it was turned on
+  at (`network_address` setting; else `error = network_changed`, also for a toggle from 2.0.0 without one). Phone cameras open a scanned link only with a domain (a bare IP is just copied,
   seen on a Nothing Phone 2), so the QR goes through `docs/pair/index.html` on GitHub Pages (`CC_PAIRING_PAGE`, empty =
   the app's own link): the address and token ride after `#`, never sent to GitHub, and the page follows only
   `http://<IPv4>:<port>/pair/<token>`, or the app itself without a token (`open_qr`: the device list's QR,

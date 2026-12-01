@@ -4,7 +4,13 @@ The app's own listener stays on 127.0.0.1 and is trusted as before (the guard ch
 the network is started only when the user turns it on, serves the same app, and marks its requests: the guard lets
 them through only with the cookie of a paired device. Pairing: the computer shows a QR with a one-time link and a
 4-digit code; the phone that opens the link gets a cookie at once, but it counts only after the user approves that
-phone on the computer, seeing the same code on both screens. So whoever else catches the QR is turned away there.
+phone on the computer. The code doesn't tell phones apart (whoever opens the link sees it); what keeps a stranger
+who caught the QR out is that the link takes one claim (the user's own phone then gets `pairing_taken`, a sign
+something is wrong) and that the computer names the phone and its address before the user says yes.
+
+It's plain http: anyone on the same Wi-Fi could read what goes over it. So what sends Telegram secrets or can't be
+taken back is done on the computer only (`computer_only` in api/dependencies.py), and access turned on in one
+network doesn't come back on by itself in another.
 """
 
 from __future__ import annotations
@@ -44,6 +50,8 @@ NETWORK_TOPIC = "network"
 #: the settings row of the app itself, not of an account (Telegram ids are never 0)
 APP_WIDE = 0
 ENABLED_SETTING = "network_enabled"
+#: the address access was turned on at: on start, the app listens again only at the same one
+ADDRESS_SETTING = "network_address"
 #: the scope key the network listener sets: the address it serves, as the Host header names it
 LAN_SCOPE = "channels_cleaner.lan"
 #: the scope key the guard sets for a request of a paired device: its id
@@ -177,6 +185,8 @@ class NetworkService:
         self.server_task: asyncio.Task[None] | None = None
         self.sock: socket.socket | None = None
         self.address: str | None = None
+        #: this computer's address in the network it listens in, without the port
+        self.lan_ip: str | None = None
         self.error: str | None = None
         self.pairing: Pairing | None = None
         self.devices: dict[str, PairedDevice] = {}
@@ -250,6 +260,7 @@ class NetworkService:
         async with self.database.session() as session:
             dao = DAO(session)
             enabled = await dao.get_setting(APP_WIDE, ENABLED_SETTING)
+            turned_on_at = await dao.get_setting(APP_WIDE, ADDRESS_SETTING)
             rows = await dao.list_devices()
 
         self.devices = {
@@ -268,7 +279,18 @@ class NetworkService:
         if not enabled or self.unavailable:
             return
 
-        # Turned on last time: the phones expect to find the app again. The address may have changed
+        # Turned on at home, the laptop opened in a cafe: it mustn't listen there unasked (plain http, where the
+        # others on that Wi-Fi could read a phone's cookie). Another address = another network, most likely; the
+        # same one doesn't prove the same network (192.168.1.x is everywhere), but it's what can be told without
+        # asking the router. Turned on before the address was kept (2.0.0): asked once again too
+        address = lan_address()
+
+        if address is not None and address != turned_on_at:
+            log.warning("Phone access stays off: this computer is in another network than when it was turned on")
+            self.error = "network_changed"
+            return
+
+        # Turned on last time, in this network: the phones expect to find the app again
         try:
             await self.listen()
 
@@ -303,6 +325,10 @@ class NetworkService:
         async with self.database.session() as session:
             dao = DAO(session)
             await dao.set_setting(APP_WIDE, ENABLED_SETTING, value)
+
+            if value:
+                await dao.set_setting(APP_WIDE, ADDRESS_SETTING, self.lan_ip)
+
             await dao.commit()
 
     async def listen(self) -> None:
@@ -335,6 +361,7 @@ class NetworkService:
         self.server_task = asyncio.create_task(self.server.serve(sockets=[sock]), name="network listener")
         self.sock = sock
         self.address = served
+        self.lan_ip = address
         self.error = None
         log.info("Letting paired devices in at http://%s", served)
 
@@ -355,6 +382,7 @@ class NetworkService:
 
             self.server = self.server_task = self.sock = None
             self.address = None
+            self.lan_ip = None
             self.closing = False
             log.info("Stopped letting devices in from the network")
 

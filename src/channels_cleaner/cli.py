@@ -128,6 +128,9 @@ class AppServer(uvicorn.Server):
         if self.started and ctx is not None and ctx.network.url:
             print(f"Phones: {ctx.network.url}  (paired devices only)")
 
+        elif self.started and ctx is not None and ctx.network.error == "network_changed":
+            print("Phones: access stays off in this network. Turn it on again in the app if the network is yours")
+
     async def shutdown(self, sockets: list[socket.socket] | None = None) -> None:
         ctx = getattr(self.fastapi.state, "ctx", None)
 

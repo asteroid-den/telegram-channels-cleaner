@@ -10,15 +10,17 @@ from typing import TYPE_CHECKING, Any, cast
 
 import httpx
 import pytest
+import sqlalchemy as sa
 from fastapi import FastAPI
 
 from channels_cleaner.api import sse
 from channels_cleaner.config import Settings
 from channels_cleaner.context import AppContext
 from channels_cleaner.database import utc_now
+from channels_cleaner.database.models import Setting
 from channels_cleaner.services import DEVICE_SCOPE, LAN_SCOPE, network
 from channels_cleaner.services.network import device_name, mark_lan
-from tests.conftest import check_error_is_declared, get_json
+from tests.conftest import check_error_is_declared, get_json, login, wait_for
 
 if TYPE_CHECKING:
     from collections.abc import AsyncGenerator
@@ -221,6 +223,59 @@ async def test_pairing_is_managed_on_the_computer_only(setup: Setup) -> None:
             assert (r.status_code, r.json()["type"]) == (403, "computer_only"), url
 
 
+# What sends Telegram secrets over the network's plain http, or can't be taken back
+COMPUTER_ONLY: tuple[tuple[str, dict[str, object] | None], ...] = (
+    ("/api/auth/qr/start", None),
+    ("/api/auth/phone/send-code", {"phone": "+15550100"}),
+    ("/api/auth/phone/sign-in", {"code": "12345"}),
+    ("/api/auth/password", {"password": "mock"}),
+    ("/api/auth/logout", {"wipe_data": True}),
+    ("/api/accounts/add", None),
+    ("/api/apply", {"password": "mock"}),
+    ("/api/apply", {"confirm_deletions": True}),
+)
+
+
+async def test_secrets_and_what_cant_be_undone_stay_on_the_computer(setup: Setup) -> None:
+    await login(setup.computer, setup.ctx)
+    await turn_on(setup.computer)
+    account_id = setup.ctx.auth.account_id
+
+    async with setup.phone() as phone:
+        await pair(setup, phone)
+
+        for url, body in (*COMPUTER_ONLY, (f"/api/accounts/{account_id}/activate", None)):
+            r = await phone.post(url, json=body)
+            assert (r.status_code, r.json()["type"]) == (403, "computer_only"), (url, body)
+
+        assert setup.ctx.auth.state.status == "authorized"
+        assert not setup.ctx.apply.running
+
+
+async def test_a_phone_still_decides_and_applies_the_rest(setup: Setup) -> None:
+    await login(setup.computer, setup.ctx)
+    await turn_on(setup.computer)
+
+    async with setup.phone() as phone:
+        await pair(setup, phone)
+        first, second = (await get_json(phone, "/api/channels"))["items"][:2]
+
+        for channel, decision in ((first, "keep"), (second, "unsubscribe")):
+            r = await phone.put(f"/api/decisions/{channel['id']}", json={"decision": decision})
+            assert r.status_code == 200, r.text
+
+        # No password, no deletions confirmed: what's left of the queue is applied, the rest waits
+        r = await phone.post("/api/apply", json={"password": None, "confirm_deletions": False})
+        assert r.status_code == 200, r.text
+
+        await wait_for(lambda: no_job(setup.ctx), timeout=30)
+        assert (await get_json(phone, "/api/apply/state"))["done"] == 1
+
+
+async def no_job(ctx: AppContext) -> bool:
+    return not ctx.apply.running
+
+
 async def test_pairing_needs_the_network_on(setup: Setup) -> None:
     r = await setup.computer.post("/api/network/pairing")
 
@@ -327,6 +382,20 @@ async def test_the_network_listener_checks_host_and_origin(setup: Setup) -> None
         assert (r.status_code, r.json()["type"]) == (403, "cross_origin_refused")
 
 
+async def test_the_api_docs_are_not_served_in_the_network(setup: Setup) -> None:
+    await turn_on(setup.computer)
+
+    async with setup.phone() as phone:
+        for url in ("/docs", "/redoc", "/openapi.json"):
+            r = await phone.get(url)
+            assert (r.status_code, r.json()["type"]) == (403, "computer_only"), url
+
+        await pair(setup, phone)
+        assert (await phone.get("/openapi.json")).status_code == 403
+
+    assert (await setup.computer.get("/openapi.json")).status_code == 200
+
+
 async def test_paired_devices_and_the_toggle_outlive_a_restart(setup: Setup) -> None:
     await turn_on(setup.computer)
 
@@ -339,6 +408,38 @@ async def test_paired_devices_and_the_toggle_outlive_a_restart(setup: Setup) -> 
 
         assert setup.ctx.network.enabled
         assert (await phone.get("/api/auth/state")).status_code == 200
+
+
+async def test_access_stays_off_in_another_network(setup: Setup, monkeypatch: pytest.MonkeyPatch) -> None:
+    await turn_on(setup.computer)
+    await setup.ctx.network.stop()
+
+    # The laptop started again somewhere else: a socket can't be bound to a made-up address, and it isn't tried
+    monkeypatch.setattr(network, "lan_address", lambda: "10.20.30.40")
+    await setup.ctx.network.startup()
+
+    state = await get_json(setup.computer, "/api/network")
+    assert (state["enabled"], state["error"]) == (False, "network_changed")
+    assert setup.ctx.network.server is None
+
+    # Back home, it comes back on by itself again
+    monkeypatch.setattr(network, "lan_address", lambda: "127.0.0.1")
+    await setup.ctx.network.startup()
+
+    assert setup.ctx.network.enabled
+
+
+async def test_access_turned_on_before_the_address_was_kept_is_asked_again(setup: Setup) -> None:
+    await turn_on(setup.computer)
+    await setup.ctx.network.stop()
+
+    async with setup.ctx.database.session() as session:
+        await session.execute(sa.delete(Setting).where(Setting.key == network.ADDRESS_SETTING))
+        await session.commit()
+
+    await setup.ctx.network.startup()
+
+    assert (setup.ctx.network.enabled, setup.ctx.network.error) == (False, "network_changed")
 
 
 async def test_the_toggle_is_off_limits_when_the_app_already_listens_everywhere(

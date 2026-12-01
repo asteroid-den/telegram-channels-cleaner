@@ -34,9 +34,16 @@ async def get_dao(ctx: ContextDep) -> AsyncIterator[DAO]:
 DAODep = Annotated[DAO, Depends(get_dao)]
 
 
+def from_network(request: Request) -> bool:
+    """The request came in through the network listener: from a phone, over plain http."""
+    return LAN_SCOPE in request.scope
+
+
 def computer_only(request: Request) -> None:
-    """Pairing and the list of devices are managed on the computer the app runs on, never from a phone."""
-    if LAN_SCOPE in request.scope:
+    """Done on the computer the app runs on, never from a phone: pairing and the devices, and whatever sends Telegram
+    secrets (login codes, the 2FA password) or can't be taken back. The network listener is plain http: anyone on the
+    same Wi-Fi could read them, or replay a phone's cookie."""
+    if from_network(request):
         raise ComputerOnly
 
 

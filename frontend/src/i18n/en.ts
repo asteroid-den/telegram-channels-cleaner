@@ -119,7 +119,11 @@ export default {
       custom_host:
         'The app was started with --host set to an address other than localhost: phone access can’t be turned on alongside it.',
     },
+    computerOnly:
+      'This is done on the computer the app runs on: passwords and what can’t be undone don’t travel over Wi-Fi.',
     errors: {
+      network_changed:
+        'Access stayed off: this computer is in another network than when it was turned on. Turn it on again if this network is yours.',
       no_network: 'This computer isn’t connected to a network.',
       address_in_use: 'Port {port} is taken in the network by another program.',
       other: 'Could not open access from the network: {reason}',
@@ -194,6 +198,8 @@ export default {
     startOver: 'Start over',
     mockHint: 'Mock mode: the QR code is "scanned" automatically; code is 12345, password is mock.',
     errors: {
+      computer_only:
+        'Log in on the computer the app runs on: the code and the password shouldn’t travel over Wi-Fi.',
       invalid_code: 'That code is not valid. Try again.',
       invalid_password: 'Wrong password.',
       invalid_phone: 'That phone number is not valid.',

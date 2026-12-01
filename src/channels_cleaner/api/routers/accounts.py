@@ -4,7 +4,7 @@ from fastapi import APIRouter
 from fastapi.responses import FileResponse
 
 from channels_cleaner.api import errors, models, utils
-from channels_cleaner.api.dependencies import ContextDep, DAODep
+from channels_cleaner.api.dependencies import ComputerOnlyDep, ContextDep, DAODep
 
 router = APIRouter(prefix="/accounts", tags=["accounts"])
 
@@ -50,14 +50,21 @@ async def get_account_avatar(account_id: int, ctx: ContextDep) -> FileResponse:
 
 @router.post(
     "/{account_id}/activate",
-    responses=errors.error_responses(errors.AccountNotFound, errors.ApplyJobRunning, errors.TelegramError),
+    dependencies=[ComputerOnlyDep],
+    responses=errors.error_responses(
+        errors.AccountNotFound, errors.ApplyJobRunning, errors.TelegramError, errors.ComputerOnly
+    ),
 )
 async def post_activate_account(account_id: int, ctx: ContextDep) -> models.AuthStateResponse:
     await ctx.switch_account(account_id)
     return models.AuthStateResponse.model_validate(ctx.auth.state)
 
 
-@router.post("/add", responses=errors.error_responses(errors.ApplyJobRunning, errors.TelegramError))
+@router.post(
+    "/add",
+    dependencies=[ComputerOnlyDep],
+    responses=errors.error_responses(errors.ApplyJobRunning, errors.TelegramError, errors.ComputerOnly),
+)
 async def post_add_account(ctx: ContextDep) -> models.AuthStateResponse:
     """Connects a new session: the login screen then logs in another account, the others stay."""
     await ctx.add_account()
