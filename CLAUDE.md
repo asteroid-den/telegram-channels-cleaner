@@ -8,10 +8,10 @@ network can be let in on demand (paired by QR, see Safety).
 
 Talk to the user in **Russian**. Code, comments, commits and README are in English.
 
-## Repo state (as of 2026-11-29)
+## Repo state (as of 2026-12-01)
 
 - **Released and public** (since 2026-11-17). Repo `asteroid-den/telegram-channels-cleaner` (was
-  `channels-cleaner-userbot`); PyPI `telegram-channels-cleaner` 1.0.2–2.0.0, image
+  `channels-cleaner-userbot`); PyPI `telegram-channels-cleaner` 1.0.2–2.0.1, image
   `ghcr.io/asteroid-den/telegram-channels-cleaner` (amd64+arm64, public). 1.0.0/1.0.1 shipped as
   `channels-cleaner`; that PyPI project is gone. Their user data dir was `channels-cleaner`: `config.py` moves it to
   `telegram-channels-cleaner` on first start. Tag `v0.9.0` = the old generic UI (local only).
@@ -24,6 +24,8 @@ Talk to the user in **Russian**. Code, comments, commits and README are in Engli
   against `__version__`, publishes to PyPI via trusted publishing, then GHCR).
 - History was rewritten once to drop co-author trailers (PR #1 closed by the force-push).
 - 2.0.0: phone access (pairing QR + cookie, mobile layout), managed chats, the apply screen as a stack, search.
+  2.0.1: smooth card drag in Firefox; phone access hardened (secrets/irreversible = computer only, no auto-on in
+  another network).
   Next on the plan: the rest of the frontend audit (a general fetch timeout and smaller items) after the release.
 - Commit author email = personal gmail from global git config (already public); keep it.
 - `mockups/` — static HTML mockups. Ignored via `.git/info/exclude`, not committed.
