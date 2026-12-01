@@ -18,7 +18,7 @@ from channels_cleaner.context import AppContext
 from channels_cleaner.database import utc_now
 from channels_cleaner.services import DEVICE_SCOPE, LAN_SCOPE, network
 from channels_cleaner.services.network import device_name, mark_lan
-from tests.conftest import check_error_is_declared, get_json
+from tests.conftest import check_error_is_declared, get_json, login, wait_for
 
 if TYPE_CHECKING:
     from collections.abc import AsyncGenerator
@@ -219,6 +219,59 @@ async def test_pairing_is_managed_on_the_computer_only(setup: Setup) -> None:
         for method, url in (("GET", "/api/network"), ("POST", "/api/network/pairing"), ("PUT", "/api/network")):
             r = await phone.request(method, url, json={"enabled": False}, headers={"Origin": f"http://{setup.address}"})
             assert (r.status_code, r.json()["type"]) == (403, "computer_only"), url
+
+
+# What sends Telegram secrets over the network's plain http, or can't be taken back
+COMPUTER_ONLY: tuple[tuple[str, dict[str, object] | None], ...] = (
+    ("/api/auth/qr/start", None),
+    ("/api/auth/phone/send-code", {"phone": "+15550100"}),
+    ("/api/auth/phone/sign-in", {"code": "12345"}),
+    ("/api/auth/password", {"password": "mock"}),
+    ("/api/auth/logout", {"wipe_data": True}),
+    ("/api/accounts/add", None),
+    ("/api/apply", {"password": "mock"}),
+    ("/api/apply", {"confirm_deletions": True}),
+)
+
+
+async def test_secrets_and_what_cant_be_undone_stay_on_the_computer(setup: Setup) -> None:
+    await login(setup.computer, setup.ctx)
+    await turn_on(setup.computer)
+    account_id = setup.ctx.auth.account_id
+
+    async with setup.phone() as phone:
+        await pair(setup, phone)
+
+        for url, body in (*COMPUTER_ONLY, (f"/api/accounts/{account_id}/activate", None)):
+            r = await phone.post(url, json=body)
+            assert (r.status_code, r.json()["type"]) == (403, "computer_only"), (url, body)
+
+        assert setup.ctx.auth.state.status == "authorized"
+        assert not setup.ctx.apply.running
+
+
+async def test_a_phone_still_decides_and_applies_the_rest(setup: Setup) -> None:
+    await login(setup.computer, setup.ctx)
+    await turn_on(setup.computer)
+
+    async with setup.phone() as phone:
+        await pair(setup, phone)
+        first, second = (await get_json(phone, "/api/channels"))["items"][:2]
+
+        for channel, decision in ((first, "keep"), (second, "unsubscribe")):
+            r = await phone.put(f"/api/decisions/{channel['id']}", json={"decision": decision})
+            assert r.status_code == 200, r.text
+
+        # No password, no deletions confirmed: what's left of the queue is applied, the rest waits
+        r = await phone.post("/api/apply", json={"password": None, "confirm_deletions": False})
+        assert r.status_code == 200, r.text
+
+        await wait_for(lambda: no_job(setup.ctx), timeout=30)
+        assert (await get_json(phone, "/api/apply/state"))["done"] == 1
+
+
+async def no_job(ctx: AppContext) -> bool:
+    return not ctx.apply.running
 
 
 async def test_pairing_needs_the_network_on(setup: Setup) -> None:

@@ -276,6 +276,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/CrossOriginRefusedError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ComputerOnlyError"
                     }
                   ],
                   "title": "Response 403 Post Qr Login Api Auth Qr Start Post"
@@ -375,6 +378,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/CrossOriginRefusedError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ComputerOnlyError"
                     }
                   ],
                   "title": "Response 403 Post Send Code Api Auth Phone Send Code Post"
@@ -504,6 +510,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/CrossOriginRefusedError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ComputerOnlyError"
                     }
                   ],
                   "title": "Response 403 Post Sign In Api Auth Phone Sign In Post"
@@ -633,6 +642,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/CrossOriginRefusedError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ComputerOnlyError"
                     }
                   ],
                   "title": "Response 403 Post Password Api Auth Password Post"
@@ -841,6 +853,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/CrossOriginRefusedError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ComputerOnlyError"
                     }
                   ],
                   "title": "Response 403 Post Logout Api Auth Logout Post"
@@ -1115,6 +1130,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/CrossOriginRefusedError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ComputerOnlyError"
                     }
                   ],
                   "title": "Response 403 Post Activate Account Api Accounts  Account Id  Activate Post"
@@ -1226,6 +1244,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/CrossOriginRefusedError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ComputerOnlyError"
                     }
                   ],
                   "title": "Response 403 Post Add Account Api Accounts Add Post"
@@ -2913,6 +2934,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/CrossOriginRefusedError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ComputerOnlyError"
                     }
                   ],
                   "title": "Response 403 Post Apply Api Apply Post"
