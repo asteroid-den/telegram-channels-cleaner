@@ -1,3 +1,5 @@
+import { i18n } from '@/i18n'
+
 import type { ErrorBody } from './types'
 
 /** An answer of the API's error shape: {ok: false, type, message, ...fields}. */
@@ -45,7 +47,11 @@ async function request<T>(
     // The API always answers in its error shape; anything else (a proxy, a crash before the app) still becomes an
     // ApiError the views know how to show
     const err = data as Partial<ErrorBody> | null
-    const message = err?.message ?? (text.trim() || response.statusText)
+    // A phone asked for what only the computer does: say so in the user's language, wherever it's shown
+    const message =
+      err?.type === 'computer_only'
+        ? i18n.global.t('phone.computerOnly')
+        : (err?.message ?? (text.trim() || response.statusText))
     throw new ApiError(
       response.status,
       err?.type ?? 'http_error',

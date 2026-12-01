@@ -4,6 +4,7 @@ import { computed, ref, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 
+import { ApiError } from '@/api/client'
 import { useAuthStore } from '@/stores/auth'
 import { useDeckStore } from '@/stores/deck'
 import { onComputer } from '@/stores/network'
@@ -60,7 +61,10 @@ async function run(action: () => Promise<unknown> | unknown) {
   try {
     await action()
   } catch (err) {
-    ui.toast(t('login.errors.generic', { msg: err instanceof Error ? err.message : String(err) }))
+    // "Only on the computer" is already the whole message
+    if (err instanceof ApiError && err.type === 'computer_only') ui.toast(err.message)
+    else
+      ui.toast(t('login.errors.generic', { msg: err instanceof Error ? err.message : String(err) }))
   }
 }
 
