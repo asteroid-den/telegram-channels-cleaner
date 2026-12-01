@@ -52,7 +52,7 @@ const problem = computed(() => {
   if (s.unavailable_reason) return t(`phone.unavailable.${s.unavailable_reason}`)
   if (failure.value) return failure.value
   if (!s.error) return null
-  const known = ['no_network', 'address_in_use']
+  const known = ['no_network', 'address_in_use', 'network_changed']
   return known.includes(s.error)
     ? t(`phone.errors.${s.error}`, { port: location.port || '8765' })
     : t('phone.errors.other', { reason: s.error })

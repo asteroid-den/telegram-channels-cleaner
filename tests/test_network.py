@@ -10,12 +10,14 @@ from typing import TYPE_CHECKING, Any, cast
 
 import httpx
 import pytest
+import sqlalchemy as sa
 from fastapi import FastAPI
 
 from channels_cleaner.api import sse
 from channels_cleaner.config import Settings
 from channels_cleaner.context import AppContext
 from channels_cleaner.database import utc_now
+from channels_cleaner.database.models import Setting
 from channels_cleaner.services import DEVICE_SCOPE, LAN_SCOPE, network
 from channels_cleaner.services.network import device_name, mark_lan
 from tests.conftest import check_error_is_declared, get_json, login, wait_for
@@ -392,6 +394,38 @@ async def test_paired_devices_and_the_toggle_outlive_a_restart(setup: Setup) -> 
 
         assert setup.ctx.network.enabled
         assert (await phone.get("/api/auth/state")).status_code == 200
+
+
+async def test_access_stays_off_in_another_network(setup: Setup, monkeypatch: pytest.MonkeyPatch) -> None:
+    await turn_on(setup.computer)
+    await setup.ctx.network.stop()
+
+    # The laptop started again somewhere else: a socket can't be bound to a made-up address, and it isn't tried
+    monkeypatch.setattr(network, "lan_address", lambda: "10.20.30.40")
+    await setup.ctx.network.startup()
+
+    state = await get_json(setup.computer, "/api/network")
+    assert (state["enabled"], state["error"]) == (False, "network_changed")
+    assert setup.ctx.network.server is None
+
+    # Back home, it comes back on by itself again
+    monkeypatch.setattr(network, "lan_address", lambda: "127.0.0.1")
+    await setup.ctx.network.startup()
+
+    assert setup.ctx.network.enabled
+
+
+async def test_access_turned_on_before_the_address_was_kept_is_asked_again(setup: Setup) -> None:
+    await turn_on(setup.computer)
+    await setup.ctx.network.stop()
+
+    async with setup.ctx.database.session() as session:
+        await session.execute(sa.delete(Setting).where(Setting.key == network.ADDRESS_SETTING))
+        await session.commit()
+
+    await setup.ctx.network.startup()
+
+    assert (setup.ctx.network.enabled, setup.ctx.network.error) == (False, "network_changed")
 
 
 async def test_the_toggle_is_off_limits_when_the_app_already_listens_everywhere(

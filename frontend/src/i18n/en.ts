@@ -122,6 +122,8 @@ export default {
     computerOnly:
       'This is done on the computer the app runs on: passwords and what can’t be undone don’t travel over Wi-Fi.',
     errors: {
+      network_changed:
+        'Access stayed off: this computer is in another network than when it was turned on. Turn it on again if this network is yours.',
       no_network: 'This computer isn’t connected to a network.',
       address_in_use: 'Port {port} is taken in the network by another program.',
       other: 'Could not open access from the network: {reason}',
