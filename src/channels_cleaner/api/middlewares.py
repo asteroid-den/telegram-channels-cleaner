@@ -44,6 +44,10 @@ class LocalOnlyMiddleware:
             await refuse(send, errors.CrossOriginRefused())
             return
 
+        if lan and scope["path"] in API_DOCS:
+            await refuse(send, errors.ComputerOnly())
+            return
+
         if lan:
             network = scope["app"].state.ctx.network
             device = network.device(cookie(headers, COOKIE))
@@ -60,6 +64,8 @@ class LocalOnlyMiddleware:
         await self.app(scope, receive, send)
 
 
+#: the API's own description: nothing private, but nothing a phone needs either, so it isn't shown in the network
+API_DOCS = frozenset({"/docs", "/docs/oauth2-redirect", "/redoc", "/openapi.json"})
 #: what a device that isn't paired yet may ask for on the network listener; the routes check the rest
 STRANGER_ROUTES = frozenset({("GET", "/api/health"), ("GET", "/api/pairing"), ("POST", "/api/pairing/claim")})
 

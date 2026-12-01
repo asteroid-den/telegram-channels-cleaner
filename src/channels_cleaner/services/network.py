@@ -4,7 +4,13 @@ The app's own listener stays on 127.0.0.1 and is trusted as before (the guard ch
 the network is started only when the user turns it on, serves the same app, and marks its requests: the guard lets
 them through only with the cookie of a paired device. Pairing: the computer shows a QR with a one-time link and a
 4-digit code; the phone that opens the link gets a cookie at once, but it counts only after the user approves that
-phone on the computer, seeing the same code on both screens. So whoever else catches the QR is turned away there.
+phone on the computer. The code doesn't tell phones apart (whoever opens the link sees it); what keeps a stranger
+who caught the QR out is that the link takes one claim (the user's own phone then gets `pairing_taken`, a sign
+something is wrong) and that the computer names the phone and its address before the user says yes.
+
+It's plain http: anyone on the same Wi-Fi could read what goes over it. So what sends Telegram secrets or can't be
+taken back is done on the computer only (`computer_only` in api/dependencies.py), and access turned on in one
+network doesn't come back on by itself in another.
 """
 
 from __future__ import annotations

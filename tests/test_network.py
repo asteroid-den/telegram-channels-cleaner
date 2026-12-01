@@ -382,6 +382,20 @@ async def test_the_network_listener_checks_host_and_origin(setup: Setup) -> None
         assert (r.status_code, r.json()["type"]) == (403, "cross_origin_refused")
 
 
+async def test_the_api_docs_are_not_served_in_the_network(setup: Setup) -> None:
+    await turn_on(setup.computer)
+
+    async with setup.phone() as phone:
+        for url in ("/docs", "/redoc", "/openapi.json"):
+            r = await phone.get(url)
+            assert (r.status_code, r.json()["type"]) == (403, "computer_only"), url
+
+        await pair(setup, phone)
+        assert (await phone.get("/openapi.json")).status_code == 403
+
+    assert (await setup.computer.get("/openapi.json")).status_code == 200
+
+
 async def test_paired_devices_and_the_toggle_outlive_a_restart(setup: Setup) -> None:
     await turn_on(setup.computer)
 
