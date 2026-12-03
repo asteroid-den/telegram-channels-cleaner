@@ -152,6 +152,7 @@ const ru: typeof en = {
     offline: 'Компьютер не отвечает. Он в той же сети?',
   },
   account: {
+    onComputer: 'Другие аккаунты и выход — на компьютере',
     accounts: 'Аккаунты',
     add: 'Добавить аккаунт',
     chats: 'нет чатов | {n} чат | {n} чата | {n} чатов',
@@ -170,6 +171,10 @@ const ru: typeof en = {
     resetConfirm: 'Забыть все ещё не применённые решения?',
   },
   login: {
+    onComputerTitle: 'Войдите на компьютере',
+    onComputerText:
+      'Вход в Telegram — только там, где запущено приложение: код и пароль не стоит отправлять по Wi-Fi.',
+    onComputerWaiting: 'Ждём вход — страница откроется сама',
     title: 'Вход в Telegram',
     addTitle: 'Ещё один аккаунт',
     addSubtitle:
@@ -361,6 +366,11 @@ const ru: typeof en = {
     deleteWord: 'удалить',
     deletionsWait: 'Пока слово не введено, удаления останутся в очереди',
     waiting: '{n} ждёт | {n} ждут | {n} ждут',
+    waitingComputer: '{n} ждёт компьютер | {n} ждут компьютер | {n} ждут компьютер',
+    computerTitle: 'Ждут компьютера',
+    computerHint:
+      'Передача прав и удаление подтверждаются только на компьютере — паролем 2FA и словом. Отсюда их можно вернуть в колоду (×).',
+    computerTag: { transfer: 'передать', delete: 'удалить' },
     kindOne: { channel: 'канал', supergroup: 'группа' },
     putBack: 'Вернуть',
     revert: 'Вернуть как было',

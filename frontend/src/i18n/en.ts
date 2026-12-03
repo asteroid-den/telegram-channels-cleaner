@@ -150,6 +150,7 @@ export default {
     offline: 'Can’t reach the computer. Is it on the same network?',
   },
   account: {
+    onComputer: 'Other accounts and logging out: on the computer',
     accounts: 'Accounts',
     add: 'Add account',
     chats: 'no chats | {n} chat | {n} chats',
@@ -167,6 +168,10 @@ export default {
     resetConfirm: 'Forget all decisions that were not applied yet?',
   },
   login: {
+    onComputerTitle: 'Log in on the computer',
+    onComputerText:
+      'Logging in to Telegram happens only where the app runs: the code and the password shouldn’t travel over Wi-Fi.',
+    onComputerWaiting: 'Waiting — this page opens by itself',
     title: 'Log in to Telegram',
     addTitle: 'One more account',
     addSubtitle:
@@ -358,6 +363,11 @@ export default {
     deleteWord: 'delete',
     deletionsWait: 'Until the word is typed, the deletions stay queued',
     waiting: '{n} waits | {n} wait',
+    waitingComputer: '{n} waits for the computer | {n} wait for the computer',
+    computerTitle: 'Waiting for the computer',
+    computerHint:
+      'Handovers and deletions are confirmed on the computer only: with the 2FA password and the word. From here you can put them back into the deck (×).',
+    computerTag: { transfer: 'hand over', delete: 'delete' },
     kindOne: { channel: 'channel', supergroup: 'group' },
     putBack: 'Put back',
     revert: 'Undo earlier changes',

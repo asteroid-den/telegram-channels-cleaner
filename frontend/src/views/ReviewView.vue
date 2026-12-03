@@ -10,6 +10,7 @@ import ChannelAvatar from '@/components/ChannelAvatar.vue'
 import { useHotkeys } from '@/composables/useHotkeys'
 import { useApplyStore } from '@/stores/apply'
 import { useDeckStore } from '@/stores/deck'
+import { onComputer } from '@/stores/network'
 import { useUiStore } from '@/stores/ui'
 import { DECISIONS, SOFT, soft } from '@/utils/decisions'
 import { actionErrorKind, errorText } from '@/utils/errors'
@@ -201,9 +202,57 @@ useHotkeys({
         {{ t('review.empty') }}
       </p>
 
+      <!-- On a phone: the 2FA password and the delete word don't cross the network's plain http, so handovers and
+           deletions wait for the computer in one block of their own -->
+      <div
+        v-if="!onComputer && transfers.length + deletions.length"
+        class="mt-8 overflow-hidden rounded-xl border border-dashed border-border-2 bg-surface"
+      >
+        <h2 class="block-head flex items-center gap-2">
+          <AppIcon name="laptop" :size="16" class="text-accent" />
+          {{ t('review.computerTitle') }}
+          <span class="font-normal text-muted">· {{ transfers.length + deletions.length }}</span>
+        </h2>
+        <ul>
+          <li v-for="c in [...transfers, ...deletions]" :key="c.id" class="block-row">
+            <ChannelAvatar
+              :id="c.id"
+              :color-index="c.color_index"
+              :title="c.title"
+              :src="c.avatar_url"
+              :size="28"
+            />
+            <span
+              class="min-w-0 truncate font-medium"
+              :class="{ 'flex-1': c.decision === 'delete' }"
+              >{{ c.title }}</span
+            >
+            <template v-if="c.decision === 'transfer'">
+              <span class="shrink-0 text-muted">→</span>
+              <ChannelAvatar
+                :id="c.successor_id ?? 0"
+                :title="c.successor_name ?? '?'"
+                :src="null"
+                :size="24"
+              />
+              <span class="flex-1" />
+            </template>
+            <span class="shrink-0 text-xs text-muted">{{
+              t(`review.computerTag.${c.decision === 'transfer' ? 'transfer' : 'delete'}`)
+            }}</span>
+            <button class="put-back" :aria-label="t('review.putBack')" @click="putBack(c)">
+              <AppIcon name="x" :size="14" />
+            </button>
+          </li>
+        </ul>
+        <p class="border-t border-border px-4 py-3.5 text-[13px] leading-relaxed text-muted">
+          {{ t('review.computerHint') }}
+        </p>
+      </div>
+
       <!-- hand over and leave: one password for all of them -->
       <div
-        v-if="transfers.length"
+        v-if="onComputer && transfers.length"
         class="mt-8 overflow-hidden rounded-xl border border-border-2 bg-surface"
       >
         <h2 class="block-head">
@@ -285,7 +334,7 @@ useHotkeys({
 
       <!-- deletions: all the weight of the confirmation is here, once -->
       <div
-        v-if="deletions.length"
+        v-if="onComputer && deletions.length"
         class="mt-6 overflow-hidden rounded-xl border border-danger/40 bg-surface"
       >
         <h2 class="block-head bg-danger-soft/50">
@@ -463,7 +512,13 @@ useHotkeys({
         >
           {{ t('review.apply', runnable) }}
           <span v-if="heldTransfers + heldDeletions" class="font-normal opacity-80">
-            · {{ t('review.waiting', heldTransfers + heldDeletions) }}
+            ·
+            {{
+              t(
+                onComputer ? 'review.waiting' : 'review.waitingComputer',
+                heldTransfers + heldDeletions,
+              )
+            }}
           </span>
           <kbd class="font-mono text-[11px] font-medium opacity-75 max-md:hidden"
             >{{ modKey }} ↵</kbd

@@ -38,6 +38,12 @@ function onMenuKey(e: KeyboardEvent) {
   items[(at + step + items.length) % items.length]!.focus()
 }
 
+/** On a phone only the active account: switching, adding and logging out go through the 2FA password or a login
+ * code, which don't cross the network's plain http (the server answers computer_only). */
+const shownAccounts = computed(() =>
+  onComputer ? auth.accounts : auth.accounts.filter((account) => account.active),
+)
+
 const user = computed(() => auth.state.user)
 const name = computed(() => user.value?.first_name ?? '')
 const avatar = computed(() => auth.accounts.find((account) => account.active)?.avatar_url ?? null)
@@ -132,7 +138,7 @@ async function logout(wipe: boolean) {
           {{ t('account.accounts') }}
         </div>
         <button
-          v-for="account in auth.accounts"
+          v-for="account in shownAccounts"
           :key="account.id"
           role="menuitemradio"
           :aria-checked="account.active"
@@ -160,7 +166,12 @@ async function logout(wipe: boolean) {
             >{{ account.pending }}</span
           >
         </button>
+        <p v-if="!onComputer" class="flex items-center gap-2 px-3 pt-0.5 pb-2 text-xs text-muted">
+          <AppIcon name="laptop" :size="14" class="shrink-0" />
+          {{ t('account.onComputer') }}
+        </p>
         <button
+          v-else
           role="menuitem"
           class="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm text-accent hover:bg-surface-2"
           @click="run(() => auth.addAccount())"
@@ -205,9 +216,9 @@ async function logout(wipe: boolean) {
             {{ t('header.theme') }}
           </button>
         </div>
-        <div class="mx-2 my-1 h-px bg-border" />
+        <div v-if="onComputer" class="mx-2 my-1 h-px bg-border" />
         <button
-          v-for="item in logouts"
+          v-for="item in onComputer ? logouts : []"
           :key="item.label"
           role="menuitem"
           class="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm hover:bg-surface-2"
