@@ -7,6 +7,7 @@ import { ApiError } from '@/api/client'
 import AppIcon from '@/components/AppIcon.vue'
 import QrCode from '@/components/QrCode.vue'
 import { useAuthStore } from '@/stores/auth'
+import { onComputer } from '@/stores/network'
 import { useUiStore } from '@/stores/ui'
 
 const { t, te, tm, rt } = useI18n()
@@ -103,6 +104,8 @@ const startOver = () =>
   })
 
 onMounted(() => {
+  // A phone doesn't log in (the code and the 2FA password stay off the network): it waits for the computer
+  if (!onComputer) return
   void auth.loadAccounts().catch(() => undefined)
   if (status.value === 'unauthorized') void chooseMethod('qr')
   else if (status.value === 'code') method.value = 'phone'
@@ -123,7 +126,28 @@ watch(
 </script>
 
 <template>
+  <!-- On a phone: nothing to type in here. Once the computer logs in, the app opens by itself (App.vue) -->
+  <section v-if="!onComputer" class="flex flex-1 items-start justify-center px-6 pt-[18vh]">
+    <div class="flex max-w-sm flex-col items-center gap-3.5 text-center">
+      <div
+        class="flex h-16 w-16 items-center justify-center rounded-[18px] bg-accent-soft text-accent"
+      >
+        <AppIcon name="laptop" :size="32" />
+      </div>
+      <h1 class="text-2xl font-semibold tracking-tight">{{ t('login.onComputerTitle') }}</h1>
+      <p class="text-sm leading-relaxed text-muted">{{ t('login.onComputerText') }}</p>
+      <p
+        class="mt-2 flex items-center gap-2 rounded-full border border-border-2 px-3.5 py-2 text-[13px] text-muted"
+      >
+        <span
+          class="h-3 w-3 animate-spin rounded-full border-2 border-accent border-r-transparent"
+        />
+        {{ t('login.onComputerWaiting') }}
+      </p>
+    </div>
+  </section>
   <section
+    v-else
     class="relative flex flex-1 items-start justify-center px-4 pt-14 pb-16 sm:items-center sm:pt-0"
   >
     <button

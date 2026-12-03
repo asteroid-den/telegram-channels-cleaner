@@ -149,7 +149,9 @@ Safety (2026-11-20, after an audit run from the mercury session):
   taken back (audit 2026-12-01): every login step, logout, account add/switch, and `POST /apply` with a password or
   `confirm_deletions` (without them a phone applies the rest, transfers/deletions wait). Owner decisions stay allowed
   from a phone (they only queue). `/docs`, `/redoc`, `/openapi.json` aren't served on the LAN. The client turns
-  `computer_only` into `phone.computerOnly` text. Access comes back on at start only at the address it was turned on
+  `computer_only` into `phone.computerOnly` text, and a phone (`!onComputer`) isn't offered them: the login screen
+  says "log in on the computer" and waits, the account menu shows only the active account, the review puts
+  handovers and deletions in one "waiting for the computer" block without the password and the word. Access comes back on at start only at the address it was turned on
   at (`network_address` setting; else `error = network_changed`, also for a toggle from 2.0.0 without one). Phone cameras open a scanned link only with a domain (a bare IP is just copied,
   seen on a Nothing Phone 2), so the QR goes through `docs/pair/index.html` on GitHub Pages (`CC_PAIRING_PAGE`, empty =
   the app's own link): the address and token ride after `#`, never sent to GitHub, and the page follows only
