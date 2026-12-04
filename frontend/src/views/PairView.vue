@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useIntervalFn } from '@vueuse/core'
+import { useTimeoutPoll } from '@vueuse/core'
 import { onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
@@ -52,7 +52,8 @@ async function claim(token: string) {
   }
 }
 
-const poll = useIntervalFn(
+// The next question only after the answer: on a poor network answers would pile up behind each other
+const poll = useTimeoutPoll(
   async () => {
     if (view.value.kind !== 'waiting') return poll.pause()
     try {
