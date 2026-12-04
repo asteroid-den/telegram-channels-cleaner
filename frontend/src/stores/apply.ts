@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 
-import { api, subscribe } from '@/api/client'
+import { api, subscribe, unwrap } from '@/api/client'
 import type { ApplyItem, ApplyState } from '@/api/types'
 
 const IDLE: ApplyState = {
@@ -77,7 +77,7 @@ export const useApplyStore = defineStore('apply', () => {
   /** The state once, without the event stream (which only the apply screen keeps open). */
   async function refresh() {
     try {
-      state.value = await api.get<ApplyState>('/api/apply/state')
+      state.value = await unwrap(api.GET('/api/apply/state'))
     } catch {
       /* the deck's own requests say what's wrong */
     }
@@ -94,16 +94,20 @@ export const useApplyStore = defineStore('apply', () => {
    */
   async function start(opts: { password?: string; confirmDeletions?: boolean } = {}) {
     cancelling.value = false
-    state.value = await api.post<ApplyState>('/api/apply', {
-      password: opts.password || null,
-      confirm_deletions: opts.confirmDeletions ?? false,
-    })
+    state.value = await unwrap(
+      api.POST('/api/apply', {
+        body: {
+          password: opts.password || null,
+          confirm_deletions: opts.confirmDeletions ?? false,
+        },
+      }),
+    )
     introPending.value = state.value.status === 'running'
   }
 
   async function cancel() {
     cancelling.value = true
-    await api.post('/api/apply/cancel')
+    await unwrap(api.POST('/api/apply/cancel'))
   }
 
   return {

@@ -4,7 +4,7 @@ import { onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 
-import { api, ApiError } from '@/api/client'
+import { api, ApiError, unwrap } from '@/api/client'
 import type { PairingState } from '@/api/types'
 import AppLogo from '@/components/AppLogo.vue'
 
@@ -25,7 +25,7 @@ const offline = ref(false)
 /** Where this browser stands; null once it is turned away (its cookie counts for nothing). */
 async function status(): Promise<PairingState | null> {
   try {
-    return await api.get<PairingState>('/api/pairing')
+    return await unwrap(api.GET('/api/pairing'))
   } catch (err) {
     if (err instanceof ApiError && err.status === 401) return null
     throw err
@@ -44,7 +44,7 @@ function show(state: PairingState | null, turnedDown = true) {
 
 async function claim(token: string) {
   try {
-    show(await api.post<PairingState>('/api/pairing/claim', { token }))
+    show(await unwrap(api.POST('/api/pairing/claim', { body: { token } })))
   } catch (err) {
     if (err instanceof ApiError && err.type === 'pairing_taken') view.value = { kind: 'taken' }
     else if (err instanceof ApiError) view.value = { kind: 'denied' }
@@ -98,7 +98,7 @@ async function sendCode() {
   sending.value = true
   wrong.value = null
   try {
-    show(await api.post<PairingState>('/api/pairing/claim', { token: typedToken() }))
+    show(await unwrap(api.POST('/api/pairing/claim', { body: { token: typedToken() } })))
     offline.value = false
   } catch (err) {
     if (err instanceof ApiError && err.type === 'pairing_taken') view.value = { kind: 'taken' }

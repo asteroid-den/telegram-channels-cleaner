@@ -4,7 +4,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } 
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 
-import { api } from '@/api/client'
+import { api, unwrap } from '@/api/client'
 import type { ApplyItem, ApplyItemStatus, Decision } from '@/api/types'
 import AppIcon from '@/components/AppIcon.vue'
 import ChannelAvatar from '@/components/ChannelAvatar.vue'
@@ -317,7 +317,7 @@ const retrying = ref(false)
 async function retryFailed() {
   retrying.value = true
   try {
-    await api.post('/api/decisions/retry-failed')
+    await unwrap(api.POST('/api/decisions/retry-failed'))
     await router.push('/review')
   } finally {
     retrying.value = false

@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import { computed, ref, toRaw, watch } from 'vue'
 
-import { api, ApiError, subscribe } from '@/api/client'
+import { api, ApiError, subscribe, unwrap } from '@/api/client'
 import type {
   ArchiveFilter,
   Channel,
@@ -25,7 +25,7 @@ const PREFETCH_AHEAD = 8
  * A decision not answered by then is taken back: one hanging request would otherwise hold every write after it, and
  * the reloads waiting for them.
  */
-const WRITE_OPTS = { timeoutMs: 15_000 }
+const WRITE_TIMEOUT_MS = 15_000
 const KIND_KEY = 'cc.kind'
 const ROLE_KEY = 'cc.role'
 
@@ -167,7 +167,17 @@ export const useDeckStore = defineStore('deck', () => {
   /** Writes started so far: a list read while one was sent is older than the deck on screen. */
   let wrote = 0
 
-  async function write(send: () => Promise<{ counts: DeckCounts }>) {
+  /** A decision to the server; its answer brings the deck's counts. */
+  const putDecision = (id: number, body: DecisionExtra & { decision: Decision }) =>
+    unwrap(
+      api.PUT('/api/decisions/{channel_id}', {
+        params: { path: { channel_id: id } },
+        body,
+        signal: AbortSignal.timeout(WRITE_TIMEOUT_MS),
+      }),
+    )
+
+  async function write(send: () => Promise<{ counts: unknown }>) {
     const asked = generation
     writing += 1
     wrote += 1
@@ -176,7 +186,7 @@ export const useDeckStore = defineStore('deck', () => {
     try {
       const res = await turn
       // An earlier answer knows nothing of the decisions still queued behind it
-      if (writing === 1 && asked === generation) counts.value = res.counts
+      if (writing === 1 && asked === generation) counts.value = res.counts as DeckCounts
     } catch (err) {
       // The last of a burst turned down: no answer brought the server's counts, and the local ones can't know
       // everything it does (a changed mute that was applied already is pending again)
@@ -202,14 +212,11 @@ export const useDeckStore = defineStore('deck', () => {
   /** No answer in time: the decision may have reached the server after all, so what it holds is read back. */
   const timedOut = (err: unknown) => err instanceof ApiError && err.type === 'timeout'
 
-  function listParams() {
-    return new URLSearchParams({
-      kind: kind.value,
-      role: role.value,
-      archive: prefs.value.archive,
-      sort: prefs.value.sort,
-      reverse: String(prefs.value.reverse),
-    })
+  /** The deck as it is set up now; the counts in the answer spell out their enum keys (see types.ts). */
+  async function readDeck() {
+    const { archive, sort, reverse } = prefs.value
+    const query = { kind: kind.value, role: role.value, archive, sort, reverse }
+    return (await unwrap(api.GET('/api/channels', { params: { query } }))) as ChannelsResponse
   }
 
   /** The server's counts, the list itself left as it is. */
@@ -217,7 +224,7 @@ export const useDeckStore = defineStore('deck', () => {
     const asked = generation
     const seen = wrote
     try {
-      const data = await api.get<ChannelsResponse>(`/api/channels?${listParams()}`)
+      const data = await readDeck()
       // A decision made meanwhile isn't in them; a reload brings its own
       if (asked === generation && seen === wrote && !writing && !loading.value)
         counts.value = data.counts
@@ -229,7 +236,7 @@ export const useDeckStore = defineStore('deck', () => {
   async function loadPrefs() {
     const asked = generation
     try {
-      const loadedPrefs = await api.get<Prefs>('/api/prefs')
+      const loadedPrefs = await unwrap(api.GET('/api/prefs'))
       if (asked === generation) prefs.value = loadedPrefs
     } catch {
       /* defaults are fine */
@@ -248,15 +255,10 @@ export const useDeckStore = defineStore('deck', () => {
       // Decisions still on their way first: a list read before them would bring their cards back
       await settled()
       const seen = wrote
-      const params = listParams()
-      const trailParams = new URLSearchParams({
-        kind: kind.value,
-        role: role.value,
-        archive: prefs.value.archive,
-      })
+      const trailQuery = { kind: kind.value, role: role.value, archive: prefs.value.archive }
       const [data, decided] = await Promise.all([
-        api.get<ChannelsResponse>(`/api/channels?${params}`),
-        api.get<{ items: Channel[] }>(`/api/decisions/trail?${trailParams}`),
+        readDeck(),
+        unwrap(api.GET('/api/decisions/trail', { params: { query: trailQuery } })),
       ])
       // the user switched again while this was loading (the deck, its order, or the account)
       if (asked !== generation || ticket !== loads) return
@@ -278,7 +280,7 @@ export const useDeckStore = defineStore('deck', () => {
   async function savePrefs(next: Prefs) {
     prefs.value = next
     try {
-      await api.put('/api/prefs', next)
+      await unwrap(api.PUT('/api/prefs', { body: next }))
     } catch {
       /* not critical */
     }
@@ -376,7 +378,7 @@ export const useDeckStore = defineStore('deck', () => {
     retrace()
     if (decision !== 'skip') stamps.value.push(Date.now())
     try {
-      await write(() => api.put(`/api/decisions/${id}`, { decision, ...extra }, WRITE_OPTS))
+      await write(() => putDecision(id, { decision, ...extra }))
     } catch (err) {
       // Taken out by what it is, not by position: later decisions may have come after it meanwhile
       history.value = history.value.filter((h) => toRaw(h) !== entry)
@@ -410,7 +412,7 @@ export const useDeckStore = defineStore('deck', () => {
     history.value.push(entry)
     if (moveOn) advance()
     try {
-      await write(() => api.put(`/api/decisions/${channel.id}`, { decision, ...extra }, WRITE_OPTS))
+      await write(() => putDecision(channel.id, { decision, ...extra }))
     } catch (err) {
       history.value = history.value.filter((h) => toRaw(h) !== entry)
       if (timedOut(err)) return reloadAfter(err)
@@ -454,11 +456,10 @@ export const useDeckStore = defineStore('deck', () => {
         // A transfer goes back to the same successor
         const successor = previous === 'transfer' ? entry.channel.successor_id : null
         await write(() =>
-          api.put(
-            `/api/decisions/${id}`,
-            { decision: previous, ...(successor ? { successor_id: successor } : {}) },
-            WRITE_OPTS,
-          ),
+          putDecision(id, {
+            decision: previous,
+            ...(successor ? { successor_id: successor } : {}),
+          }),
         )
       } catch (err) {
         if (timedOut(err)) return reloadAfter(err)
@@ -486,7 +487,14 @@ export const useDeckStore = defineStore('deck', () => {
     retrace()
     returning.value = entry
     try {
-      await write(() => api.del(`/api/decisions/${id}`, WRITE_OPTS))
+      await write(() =>
+        unwrap(
+          api.DELETE('/api/decisions/{channel_id}', {
+            params: { path: { channel_id: id } },
+            signal: AbortSignal.timeout(WRITE_TIMEOUT_MS),
+          }),
+        ),
+      )
     } catch (err) {
       if (timedOut(err)) return reloadAfter(err)
       const back = queue.value.findIndex((c) => c.id === id)
@@ -551,7 +559,11 @@ export const useDeckStore = defineStore('deck', () => {
     if (!needsInfo(channel) || inflight.has(channel.id)) return true
     inflight.add(channel.id)
     try {
-      const full = await api.get<Channel>(`/api/channels/${channel.id}/full`)
+      const full = await unwrap(
+        api.GET('/api/channels/{channel_id}/full', {
+          params: { path: { channel_id: channel.id } },
+        }),
+      )
       // Keep the decision the deck knows about: the server copy may be older.
       for (const list of [queue.value, trail.value]) {
         const idx = list.findIndex((c) => c.id === channel.id)
@@ -631,7 +643,7 @@ export const useDeckStore = defineStore('deck', () => {
 
   async function resync() {
     try {
-      sync.value = await api.post<SyncState>('/api/channels/sync')
+      sync.value = await unwrap(api.POST('/api/channels/sync'))
     } catch (err) {
       report(err)
     }
@@ -639,7 +651,9 @@ export const useDeckStore = defineStore('deck', () => {
 
   async function reset(only: Decision | null) {
     try {
-      await api.post('/api/decisions/reset', { only, kind: kind.value, role: role.value })
+      await unwrap(
+        api.POST('/api/decisions/reset', { body: { only, kind: kind.value, role: role.value } }),
+      )
       history.value = []
       await load()
     } catch (err) {
@@ -658,7 +672,11 @@ export const useDeckStore = defineStore('deck', () => {
     if (admins.value[channelId] || askingAdmins.has(channelId)) return
     askingAdmins.add(channelId)
     try {
-      const res = await api.get<{ items: ChatAdmin[] }>(`/api/channels/${channelId}/admins`)
+      const res = await unwrap(
+        api.GET('/api/channels/{channel_id}/admins', {
+          params: { path: { channel_id: channelId } },
+        }),
+      )
       admins.value[channelId] = res.items
     } catch {
       admins.value[channelId] = null

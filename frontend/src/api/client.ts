@@ -1,5 +1,8 @@
+import createClient from 'openapi-fetch'
+
 import { i18n } from '@/i18n'
 
+import type { paths } from './schema'
 import type { ErrorBody } from './types'
 
 /** An answer of the API's error shape: {ok: false, type, message, ...fields}. */
@@ -17,66 +20,60 @@ export class ApiError extends Error {
   }
 }
 
-export interface RequestOptions {
-  /** Give up after this long: an ApiError of type `timeout` (the request may still have reached the server). */
-  timeoutMs?: number
+/** Any request gives up after this long: an answer that never comes (a sleeping computer, a dropped Wi-Fi) must not
+ * hold a button or a poll forever. Telegram's slowest steps (a login's first connect) stay well inside it. */
+export const TIMEOUT_MS = 30_000
+
+/** The API's own paths, bodies and answers (`schema.d.ts`): `unwrap(api.GET('/api/prefs'))`. A request may pass
+ * `signal: AbortSignal.timeout(ms)` for a shorter limit; either way running out is an ApiError of type `timeout`
+ * (the request may still have reached the server). */
+export const api = createClient<paths>({
+  // Absolute: a Request outside a browser (tests) has no page to resolve `/api/…` against
+  baseUrl: globalThis.location?.origin ?? '',
+  // `fetch` read at call time, so tests can stub it
+  fetch: (request) =>
+    fetch(
+      new Request(request, {
+        signal: AbortSignal.any([request.signal, AbortSignal.timeout(TIMEOUT_MS)]),
+      }),
+    ),
+})
+
+/** What openapi-fetch answers with: the body on success, the error body otherwise. */
+export interface Answer<D> {
+  data?: D
+  error?: unknown
+  response: Response
 }
 
-async function request<T>(
-  method: string,
-  url: string,
-  body?: unknown,
-  opts: RequestOptions = {},
-): Promise<T> {
-  let response: Response
+/** The answer's body, or an ApiError for an error answer or a timeout. */
+export async function unwrap<D>(pending: Promise<Answer<D>>): Promise<D> {
+  let answer: Answer<D>
   try {
-    response = await fetch(url, {
-      method,
-      headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
-      body: body === undefined ? undefined : JSON.stringify(body),
-      signal: opts.timeoutMs ? AbortSignal.timeout(opts.timeoutMs) : undefined,
-    })
+    answer = await pending
   } catch (err) {
-    if (err instanceof DOMException && err.name === 'TimeoutError')
+    // By name: a DOMException of another realm (tests) is neither `instanceof DOMException` nor of Error here
+    if ((err as { name?: unknown } | null)?.name === 'TimeoutError')
       throw new ApiError(0, 'timeout', 'No answer in time')
     throw err
   }
-  const text = await response.text()
-  const data = parseJson(text)
-  if (!response.ok) {
-    // The API always answers in its error shape; anything else (a proxy, a crash before the app) still becomes an
-    // ApiError the views know how to show
-    const err = data as Partial<ErrorBody> | null
-    // A phone asked for what only the computer does: say so in the user's language, wherever it's shown
-    const message =
-      err?.type === 'computer_only'
-        ? i18n.global.t('phone.computerOnly')
-        : (err?.message ?? (text.trim() || response.statusText))
-    throw new ApiError(
-      response.status,
-      err?.type ?? 'http_error',
-      err?.reason ? `${message}: ${err.reason}` : message,
-      err?.retry_after ?? null,
-    )
-  }
-  return data as T
-}
-
-function parseJson(text: string): unknown {
-  if (!text) return null
-  try {
-    return JSON.parse(text)
-  } catch {
-    return null
-  }
-}
-
-export const api = {
-  get: <T>(url: string) => request<T>('GET', url),
-  post: <T>(url: string, body: unknown = {}) => request<T>('POST', url, body),
-  put: <T>(url: string, body: unknown, opts?: RequestOptions) => request<T>('PUT', url, body, opts),
-  patch: <T>(url: string, body: unknown) => request<T>('PATCH', url, body),
-  del: <T>(url: string, opts?: RequestOptions) => request<T>('DELETE', url, undefined, opts),
+  const { data, error, response } = answer
+  if (response.ok) return data as D
+  // The API always answers in its error shape; anything else (a proxy, a crash before the app) still becomes an
+  // ApiError the views know how to show. openapi-fetch hands over a body that isn't JSON as text.
+  const err = typeof error === 'object' ? (error as Partial<ErrorBody> | null) : null
+  const text = typeof error === 'string' ? error.trim() : ''
+  // A phone asked for what only the computer does: say so in the user's language, wherever it's shown
+  const message =
+    err?.type === 'computer_only'
+      ? i18n.global.t('phone.computerOnly')
+      : (err?.message ?? (text || response.statusText))
+  throw new ApiError(
+    response.status,
+    err?.type ?? 'http_error',
+    err?.reason ? `${message}: ${err.reason}` : message,
+    err?.retry_after ?? null,
+  )
 }
 
 export type SseHandlers = Record<string, (data: never) => void>

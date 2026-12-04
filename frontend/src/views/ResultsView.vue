@@ -2,7 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import { api } from '@/api/client'
+import { api, unwrap } from '@/api/client'
 import type { Stats } from '@/api/types'
 import AppIcon from '@/components/AppIcon.vue'
 import { useDeckStore } from '@/stores/deck'
@@ -21,7 +21,9 @@ const AGE_ORDER = ['week', 'month', 'quarter', 'half_year', 'year', 'older', 'ne
 async function load() {
   loadError.value = null
   try {
-    stats.value = await api.get<Stats>(`/api/stats?kind=${deck.kind}&role=${deck.role}`)
+    stats.value = await unwrap(
+      api.GET('/api/stats', { params: { query: { kind: deck.kind, role: deck.role } } }),
+    )
   } catch (err) {
     loadError.value = errorText(err)
   }
@@ -47,7 +49,11 @@ const ageMax = computed(() => Math.max(1, ...Object.values(stats.value?.last_pos
 
 async function retryFailed() {
   try {
-    await api.post(`/api/decisions/retry-failed?kind=${deck.kind}&role=${deck.role}`)
+    await unwrap(
+      api.POST('/api/decisions/retry-failed', {
+        params: { query: { kind: deck.kind, role: deck.role } },
+      }),
+    )
   } catch (err) {
     return ui.toast(errorText(err))
   }
