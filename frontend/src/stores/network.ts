@@ -1,8 +1,8 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 
-import { api, ApiError, subscribe } from '@/api/client'
-import type { NetworkState, PairingState } from '@/api/types'
+import { type Answer, api, ApiError, subscribe, unwrap } from '@/api/client'
+import type { NetworkState } from '@/api/types'
 
 /** The app is open on the computer it runs on: only there can phones be paired (the API says computer_only). */
 export const onComputer = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)
@@ -16,7 +16,7 @@ export async function paired(tries = 5): Promise<boolean> {
   if (onComputer) return true
   for (let attempt = 1; ; attempt += 1) {
     try {
-      return (await api.get<PairingState>('/api/pairing')).status === 'paired'
+      return (await unwrap(api.GET('/api/pairing'))).status === 'paired'
     } catch (err) {
       // The server answered (401 and the like): that is the answer
       if (err instanceof ApiError || attempt >= tries) return false
@@ -31,7 +31,7 @@ export const useNetworkStore = defineStore('network', () => {
   let unsubscribe: (() => void) | null = null
 
   const set = (next: NetworkState) => (state.value = next)
-  const call = async (request: Promise<NetworkState>) => set(await request)
+  const call = async (request: Promise<Answer<NetworkState>>) => set(await unwrap(request))
 
   /** Live while the dialog is open: a phone's request to pair comes in through it. */
   function connect() {
@@ -51,13 +51,20 @@ export const useNetworkStore = defineStore('network', () => {
     state,
     connect,
     disconnect,
-    load: () => call(api.get('/api/network')),
-    setEnabled: (enabled: boolean) => call(api.put('/api/network', { enabled })),
-    newPairing: () => call(api.post('/api/network/pairing')),
-    cancelPairing: () => call(api.del('/api/network/pairing')),
-    approve: () => call(api.post('/api/network/pairing/approve')),
-    reject: () => call(api.post('/api/network/pairing/reject')),
-    rename: (id: number, name: string) => call(api.patch(`/api/network/devices/${id}`, { name })),
-    forget: (id: number) => call(api.del(`/api/network/devices/${id}`)),
+    load: () => call(api.GET('/api/network')),
+    setEnabled: (enabled: boolean) => call(api.PUT('/api/network', { body: { enabled } })),
+    newPairing: () => call(api.POST('/api/network/pairing')),
+    cancelPairing: () => call(api.DELETE('/api/network/pairing')),
+    approve: () => call(api.POST('/api/network/pairing/approve')),
+    reject: () => call(api.POST('/api/network/pairing/reject')),
+    rename: (id: number, name: string) =>
+      call(
+        api.PATCH('/api/network/devices/{device_id}', {
+          params: { path: { device_id: id } },
+          body: { name },
+        }),
+      ),
+    forget: (id: number) =>
+      call(api.DELETE('/api/network/devices/{device_id}', { params: { path: { device_id: id } } })),
   }
 })

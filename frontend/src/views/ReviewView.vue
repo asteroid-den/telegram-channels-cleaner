@@ -3,7 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 
-import { api } from '@/api/client'
+import { api, unwrap } from '@/api/client'
 import type { Channel, Decision } from '@/api/types'
 import AppIcon, { type IconName } from '@/components/AppIcon.vue'
 import ChannelAvatar from '@/components/ChannelAvatar.vue'
@@ -109,8 +109,8 @@ async function load() {
   loadError.value = null
   try {
     const [p, f] = await Promise.all([
-      api.get<{ items: Channel[] }>('/api/decisions?status=pending'),
-      api.get<{ items: Channel[] }>('/api/decisions?status=failed'),
+      unwrap(api.GET('/api/decisions', { params: { query: { status: 'pending' } } })),
+      unwrap(api.GET('/api/decisions', { params: { query: { status: 'failed' } } })),
     ])
     pending.value = p.items
     failed.value = f.items
@@ -123,7 +123,9 @@ async function load() {
 
 async function putBack(channel: Channel) {
   try {
-    await api.del(`/api/decisions/${channel.id}`)
+    await unwrap(
+      api.DELETE('/api/decisions/{channel_id}', { params: { path: { channel_id: channel.id } } }),
+    )
     pending.value = pending.value.filter((c) => c.id !== channel.id)
     failed.value = failed.value.filter((c) => c.id !== channel.id)
     deck.forget(channel.id)
@@ -134,7 +136,7 @@ async function putBack(channel: Channel) {
 
 async function retryFailed() {
   try {
-    await api.post('/api/decisions/retry-failed')
+    await unwrap(api.POST('/api/decisions/retry-failed'))
   } catch (err) {
     return ui.toast(errorText(err))
   }

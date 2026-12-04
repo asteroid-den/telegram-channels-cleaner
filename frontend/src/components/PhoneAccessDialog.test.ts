@@ -32,8 +32,8 @@ beforeEach(() => {
   vi.stubGlobal('EventSource', SilentEventSource)
   vi.stubGlobal(
     'fetch',
-    vi.fn((url: string, init: RequestInit) => {
-      if (url === '/api/network/pairing' && init.method === 'POST') {
+    vi.fn((request: Request) => {
+      if (new URL(request.url).pathname === '/api/network/pairing' && request.method === 'POST') {
         qrAsked += 1
         const body = { ok: false, type: 'internal_error', message: 'Boom' }
         return Promise.resolve(new Response(JSON.stringify(body), { status: 500 }))

@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref, watch } from 'vue'
 
-import { api } from '@/api/client'
+import { api, unwrap } from '@/api/client'
 import { i18n, storeLocale, type Locale } from '@/i18n'
 
 export type Theme = 'dark' | 'light'
@@ -74,7 +74,7 @@ export const useUiStore = defineStore('ui', () => {
 
   async function loadHealth() {
     try {
-      const health = await api.get<{ mock: boolean }>('/api/health')
+      const health = await unwrap(api.GET('/api/health'))
       mock.value = health.mock
     } catch {
       /* backend not up yet */

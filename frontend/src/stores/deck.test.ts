@@ -48,21 +48,22 @@ beforeEach(() => {
   calls = []
   vi.stubGlobal(
     'fetch',
-    vi.fn(
-      (url: string, init: RequestInit) =>
-        new Promise<Response>((resolve, reject) => {
-          init.signal?.addEventListener('abort', () => reject(init.signal!.reason))
-          calls.push({
-            method: init.method ?? 'GET',
-            url,
-            body: init.body ? JSON.parse(init.body as string) : undefined,
-            answer: async (body, status = 200) => {
-              resolve(new Response(JSON.stringify(body), { status }))
-              await settle()
-            },
-          })
-        }),
-    ),
+    vi.fn(async (request: Request) => {
+      const text = await request.text()
+      const { pathname, search } = new URL(request.url)
+      return new Promise<Response>((resolve, reject) => {
+        request.signal.addEventListener('abort', () => reject(request.signal.reason as Error))
+        calls.push({
+          method: request.method,
+          url: pathname + search,
+          body: text ? (JSON.parse(text) as unknown) : undefined,
+          answer: async (body, status = 200) => {
+            resolve(new Response(JSON.stringify(body), { status }))
+            await settle()
+          },
+        })
+      })
+    }),
   )
 })
 

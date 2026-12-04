@@ -1,8 +1,8 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 
-import { api, subscribe } from '@/api/client'
-import type { Account, AccountsResponse, AuthState } from '@/api/types'
+import { api, subscribe, unwrap } from '@/api/client'
+import type { Account, AuthState } from '@/api/types'
 
 const INITIAL: AuthState = {
   status: 'starting',
@@ -43,7 +43,7 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   async function refresh() {
-    set(await api.get<AuthState>('/api/auth/state'))
+    set(await unwrap(api.GET('/api/auth/state')))
   }
 
   async function waitReady() {
@@ -58,25 +58,31 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
 
-  const startQr = async () => set(await api.post<AuthState>('/api/auth/qr/start'))
+  const startQr = async () => set(await unwrap(api.POST('/api/auth/qr/start')))
   const sendCode = async (phone: string) =>
-    set(await api.post<AuthState>('/api/auth/phone/send-code', { phone }))
+    set(await unwrap(api.POST('/api/auth/phone/send-code', { body: { phone } })))
   const signIn = async (code: string) =>
-    set(await api.post<AuthState>('/api/auth/phone/sign-in', { code }))
+    set(await unwrap(api.POST('/api/auth/phone/sign-in', { body: { code } })))
   const checkPassword = async (password: string) =>
-    set(await api.post<AuthState>('/api/auth/password', { password }))
-  const cancel = async () => set(await api.post<AuthState>('/api/auth/cancel'))
+    set(await unwrap(api.POST('/api/auth/password', { body: { password } })))
+  const cancel = async () => set(await unwrap(api.POST('/api/auth/cancel')))
   const logout = async (wipeData: boolean) =>
-    set(await api.post<AuthState>('/api/auth/logout', { wipe_data: wipeData }))
+    set(await unwrap(api.POST('/api/auth/logout', { body: { wipe_data: wipeData } })))
 
   async function loadAccounts() {
-    accounts.value = (await api.get<AccountsResponse>('/api/accounts')).items
+    accounts.value = (await unwrap(api.GET('/api/accounts'))).items
   }
 
   async function switchTo(account: Account) {
     switchingTo.value = account.first_name
     try {
-      set(await api.post<AuthState>(`/api/accounts/${account.id}/activate`))
+      set(
+        await unwrap(
+          api.POST('/api/accounts/{account_id}/activate', {
+            params: { path: { account_id: account.id } },
+          }),
+        ),
+      )
     } finally {
       switchingTo.value = null
     }
@@ -84,7 +90,7 @@ export const useAuthStore = defineStore('auth', () => {
 
   async function addAccount() {
     previous.value = accounts.value.find((account) => account.active) ?? null
-    set(await api.post<AuthState>('/api/accounts/add'))
+    set(await unwrap(api.POST('/api/accounts/add')))
   }
 
   return {
