@@ -116,6 +116,10 @@ class RequestRefusedError(GatewayError):
     """A 4xx (CHANNEL_PRIVATE…): the same answer if asked again soon, unlike a dropped connection."""
 
 
+class StaleFileError(GatewayError):
+    """A file id Telegram no longer takes: a chat's photo changed after the list was read."""
+
+
 class PasswordMissingError(GatewayError):
     """A transfer of ownership needs a cloud password (2FA), and the account has none."""
 

@@ -8,11 +8,13 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from pyrogram import Client, enums, errors
+from pyrogram import Client, enums, errors, types
 from pyrogram.qrlogin import QRLogin
+from pyrogram.raw.functions.channels.get_channels import GetChannels
 from pyrogram.raw.functions.channels.get_full_channel import GetFullChannel
 from pyrogram.raw.functions.messages.get_history import GetHistory
 from pyrogram.raw.types.auth.login_token import LoginToken
+from pyrogram.raw.types.chat_photo import ChatPhoto
 from pyrogram.raw.types.input_channel import InputChannel
 from pyrogram.raw.types.input_peer_channel import InputPeerChannel
 from pyrogram.raw.types.message import Message
@@ -38,6 +40,7 @@ from channels_cleaner.telegram.types import (
     QrExpiredError,
     QrToken,
     RequestRefusedError,
+    StaleFileError,
     TgUser,
     TooFreshError,
 )
@@ -87,6 +90,8 @@ def telegram_errors() -> Iterator[None]:
 
 #: Telegram's answers that won't change if asked again soon: the chat is private, banned, gone, or the request is wrong
 REFUSED = (errors.BadRequest, errors.Forbidden, errors.NotFound, errors.NotAcceptable)
+#: a file id made from a photo the chat no longer has
+STALE_FILE = (errors.FileIdInvalid, errors.FileReferenceExpired, errors.FileReferenceInvalid, errors.FileReferenceEmpty)
 
 
 def offline_error(exc: BaseException) -> GatewayError:
@@ -452,6 +457,9 @@ class KurigramGateway:
         except errors.FloodWait as exc:
             raise FloodWaitError(int(exc.value or 0)) from exc
 
+        except STALE_FILE as exc:
+            raise StaleFileError(str(exc.MESSAGE or exc)) from exc
+
         except errors.RPCError as exc:
             log.info("Avatar download failed for %s: %s", channel_id, exc)
             return None
@@ -461,6 +469,34 @@ class KurigramGateway:
             raise offline_error(exc) from exc
 
         return Path(result) if isinstance(result, str) else None
+
+    async def current_photo(self, channel_id: int) -> tuple[str, str] | None:
+        # Raw GetChannels, as get_full: one light request that doesn't sleep through a flood wait
+        with telegram_errors():
+            peer = await self.client.resolve_peer(channel_id)
+
+            if not isinstance(peer, InputPeerChannel):
+                return None
+
+            result = await self.client.invoke(
+                GetChannels(id=[InputChannel(channel_id=peer.channel_id, access_hash=peer.access_hash)]),
+                sleep_threshold=0,
+            )
+
+        chat = next(iter(result.chats), None)
+        raw_photo = getattr(chat, "photo", None)
+
+        if not isinstance(raw_photo, ChatPhoto):  # ChatPhotoEmpty: none now
+            return None
+
+        # The same file id the list of dialogs gives: Kurigram builds it from the chat's photo and its access hash
+        photo = await types.ChatPhoto._parse(  # noqa: SLF001 - Kurigram has no public parser of a raw photo
+            self.client,
+            raw_photo,
+            channel_id,
+            getattr(chat, "access_hash", 0) or peer.access_hash,
+        )
+        return (photo.small_file_id, photo.small_photo_unique_id) if photo else None
 
     async def download_own_photo(self, dest: Path) -> Path | None:
         photo = getattr(self.client.me, "photo", None)

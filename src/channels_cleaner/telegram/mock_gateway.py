@@ -515,6 +515,14 @@ class MockGateway:
         path.write_text(avatar_svg(entry[0].title, colors), "utf-8")
         return path
 
+    async def current_photo(self, channel_id: int) -> tuple[str, str] | None:
+        entry = self.channels.get(channel_id)
+
+        if entry is None or entry[0].photo_file_id is None:
+            return None
+
+        return entry[0].photo_file_id, entry[0].photo_unique_id or "x"
+
     async def download_own_photo(self, dest: Path) -> Path | None:
         self.require_auth()
 

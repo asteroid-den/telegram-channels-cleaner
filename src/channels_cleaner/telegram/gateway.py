@@ -48,7 +48,13 @@ class TelegramGateway(Protocol):
 
     async def recent_post_dates(self, channel_id: int, limit: int) -> list[datetime]: ...
 
-    async def download_avatar(self, channel_id: int, file_id: str, dest: Path) -> Path | None: ...
+    async def download_avatar(self, channel_id: int, file_id: str, dest: Path) -> Path | None:
+        """Raises ``StaleFileError`` when the file id is out of date: ``current_photo`` gives the one to use now."""
+        ...
+
+    async def current_photo(self, channel_id: int) -> tuple[str, str] | None:
+        """The chat's photo as it is now: (file id, unique id), or None without one."""
+        ...
 
     async def download_own_photo(self, dest: Path) -> Path | None:
         """The logged-in user's profile photo, the small one; None without one."""

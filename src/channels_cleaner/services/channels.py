@@ -15,7 +15,14 @@ from channels_cleaner.database import DAO, DatabaseManager, utc_now
 from channels_cleaner.database.models import Channel
 from channels_cleaner.enums import ChatRole, MediaKind
 from channels_cleaner.pulse import HISTORY_LIMIT, compute_pulse
-from channels_cleaner.telegram import ChannelFull, ChatAdmin, FloodWaitError, RequestRefusedError, TelegramGateway
+from channels_cleaner.telegram import (
+    ChannelFull,
+    ChatAdmin,
+    FloodWaitError,
+    RequestRefusedError,
+    StaleFileError,
+    TelegramGateway,
+)
 
 log = logging.getLogger(__name__)
 
@@ -195,27 +202,64 @@ class ChannelsService:
 
     async def avatar(self, account_id: int, channel_id: int) -> Path | None:
         row = await self.get_row(account_id, channel_id)
-
-        if not row.photo_file_id:
-            return None
-
+        file_id, unique_id = row.photo_file_id, row.photo_unique_id
         directory = self.media_dir(account_id)
-        stem = f"avatar_{channel_id}_{row.photo_unique_id or 'x'}"
-        cached = self.cached_file(directory, stem)
 
-        if cached is False:
+        # Twice at most: a photo changed since the list was read is looked up once, then fetched as it is now
+        for attempt in range(2):
+            if not file_id:
+                return None
+
+            stem = f"avatar_{channel_id}_{unique_id or 'x'}"
+            cached = self.cached_file(directory, stem)
+
+            if cached is False:
+                return None
+
+            if isinstance(cached, Path):
+                return cached
+
+            try:
+                path = await self.download(self.gateway.download_avatar(channel_id, file_id, directory / f"{stem}.jpg"))
+
+            except StaleFileError as exc:
+                current = None if attempt else await self.refresh_photo(account_id, channel_id)
+
+                if current is None:
+                    log.info("Avatar download failed for %s: %s", channel_id, exc)
+                    path = None
+
+                else:
+                    file_id, unique_id = current
+                    continue
+
+            if path is None:
+                (directory / f"{stem}{NONE_MARKER}").touch()
+
+            return path
+
+        return None
+
+    async def refresh_photo(self, account_id: int, channel_id: int) -> tuple[str | None, str | None] | None:
+        """The chat's photo as it is now, saved for the list too (its avatar_url changes with it).
+
+        None when Telegram won't tell (a chat gone private…): the photo is then taken as missing until the next sync.
+        """
+        try:
+            photo = await self.download(self.gateway.current_photo(channel_id))
+
+        except RequestRefusedError as exc:
+            log.info("Photo of %s couldn't be looked up: %s", channel_id, exc)
             return None
 
-        if isinstance(cached, Path):
-            return cached
+        file_id, unique_id = photo or (None, None)
+        log.info("Photo of %s changed since the list was read; now %s", channel_id, unique_id or "none")
 
-        download = self.gateway.download_avatar(channel_id, row.photo_file_id, directory / f"{stem}.jpg")
-        path = await self.download(download)
+        async with self.database.session() as session:
+            await DAO(session).set_channel_photo(account_id, channel_id, file_id, unique_id)
+            await session.commit()
 
-        if path is None:
-            (directory / f"{stem}{NONE_MARKER}").touch()
-
-        return path
+        return file_id, unique_id
 
     async def post_thumb(self, account_id: int, channel_id: int) -> Path | None:
         row = await self.get_row(account_id, channel_id)
@@ -242,7 +286,7 @@ class ChannelsService:
 
         return path
 
-    async def download(self, download: Coroutine[Any, Any, Path | None]) -> Path | None:
+    async def download[T](self, download: Coroutine[Any, Any, T]) -> T:
         try:
             self.check_cooldown("media")
 
