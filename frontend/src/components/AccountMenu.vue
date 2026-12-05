@@ -25,6 +25,7 @@ const router = useRouter()
 const open = ref(false)
 const phoneOpen = ref(false)
 const root = useTemplateRef<HTMLElement>('root')
+const toggle = useTemplateRef<HTMLButtonElement>('toggle')
 onClickOutside(root, () => (open.value = false))
 // Its own keys while open (the deck's are off meanwhile): Esc closes it, the arrows walk its items
 onKeyStroke('Escape', () => open.value && (open.value = false))
@@ -64,6 +65,8 @@ function switchTo(account: Account) {
 
 async function run(action: () => Promise<unknown> | unknown) {
   open.value = false
+  // The item goes with the menu: its button takes focus, and a dialog opened from it gives focus back there
+  toggle.value?.focus()
   try {
     await action()
   } catch (err) {
@@ -111,6 +114,7 @@ async function logout(wipe: boolean) {
   <!-- On the root: the arrows also start from the button that opened the menu -->
   <div ref="root" class="relative" @keydown="open && onMenuKey($event)">
     <button
+      ref="toggle"
       class="flex h-[30px] shrink-0 items-center gap-2 rounded-lg border border-border-2 pr-2 pl-1 text-[12.5px] text-muted hover:text-text max-md:px-1"
       :aria-label="t('account.menu')"
       :aria-expanded="open"
