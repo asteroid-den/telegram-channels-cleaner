@@ -368,6 +368,7 @@ export default {
     computerHint:
       'Handovers and deletions are confirmed on the computer only: with the 2FA password and the word. From here you can put them back into the deck (×).',
     computerTag: { transfer: 'hand over', delete: 'delete' },
+    groupTag: 'Group',
     kindOne: { channel: 'channel', supergroup: 'group' },
     putBack: 'Put back',
     revert: 'Undo earlier changes',
@@ -380,11 +381,11 @@ export default {
     failedTitle: 'Failed last time',
     hints: {
       unsubscribe:
-        'You will leave these channels. Public ones can be rejoined by link, private ones only with an invite.',
-      mute: 'The channels stay in your list, but notifications are switched off for good.',
+        'You will leave these chats. Public ones can be rejoined by link, private ones only with an invite.',
+      mute: 'The chats stay in your list, but notifications are switched off for good.',
       keep: 'These were muted or archived earlier. That will be taken back.',
       archive:
-        'The channels move to the Telegram archive. If not muted, a channel comes back with its next post.',
+        'The chats move to the Telegram archive. If not muted, a chat comes back with its next message.',
       free_link: 'The chats become private and their names free: anyone can take them, you too.',
     },
     leavingRun:
@@ -393,7 +394,7 @@ export default {
       '{n} chat you own will be left without its owner | {n} chats you own will be left without their owner',
     noWayBack: 'private, no way back without an invite',
     noWayBackCount:
-      '{n} private channel — no way back without an invite | {n} private channels — no way back without an invite',
+      '{n} private chat — no way back without an invite | {n} private chats — no way back without an invite',
     errors: {
       gone: 'Channel is unavailable — you may have already left it',
       flood: 'Telegram kept asking us to wait for too long',

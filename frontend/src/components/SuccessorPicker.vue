@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, ref } from 'vue'
 
 import type { Channel, ChatAdmin } from '@/api/types'
 import { useKindI18n } from '@/composables/useKindI18n'
 
+import BaseDialog from './BaseDialog.vue'
 import ChannelAvatar from './ChannelAvatar.vue'
 
 /** Telegram deletes chats only up to about this many members. */
@@ -77,13 +78,11 @@ function onKey(e: KeyboardEvent) {
   if (e.key === 'ArrowDown') selected.value = (selected.value + 1) % n
   else if (e.key === 'ArrowUp') selected.value = (selected.value - 1 + n) % n
   else if (e.key === 'Enter') confirm()
-  else if (e.key === 'Escape') emit('cancel')
   else return
   e.preventDefault()
 }
 
 const dialog = ref<HTMLElement | null>(null)
-onMounted(() => dialog.value?.focus())
 
 const indexOf = (c: Choice) => choices.value.indexOf(c)
 const adminChoices = computed(() => choices.value.filter((c) => c.kind === 'admin'))
@@ -92,12 +91,8 @@ const deleteChoice = computed(() => choices.value.find((c) => c.kind === 'delete
 </script>
 
 <template>
-  <!-- data-hotkeys-off: while open, the deck's own keys stay quiet -->
-  <div
-    data-hotkeys-off
-    class="fixed inset-0 z-50 flex items-center justify-center bg-bg/70 p-4 backdrop-blur-[2px]"
-    @pointerdown.self="emit('cancel')"
-  >
+  <!-- The dialog itself takes focus: the arrows go through the choices -->
+  <BaseDialog :initial-focus="() => dialog" @close="emit('cancel')">
     <div
       ref="dialog"
       role="dialog"
@@ -207,7 +202,7 @@ const deleteChoice = computed(() => choices.value.find((c) => c.kind === 'delete
         </button>
       </footer>
     </div>
-  </div>
+  </BaseDialog>
 </template>
 
 <style scoped>

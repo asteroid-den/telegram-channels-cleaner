@@ -88,7 +88,7 @@ function saveDeletions() {
   setTimeout(() => URL.revokeObjectURL(a.href), 1000)
 }
 const minutes = computed(() => Math.round((pending.value.length * 2.6) / 60))
-/** Private channels being left: without an invite link there is no way back. */
+/** Private chats (channels or groups) being left: without an invite link there is no way back. */
 const noWayBack = computed(
   // an owned chat left without an owner has its own block and warning: not counted twice
   () =>
@@ -427,14 +427,16 @@ useHotkeys({
                 <span v-if="c.role !== 'member'" class="font-medium text-text"
                   >{{ t(`deck.role.${c.role}`) }} ·
                 </span>
-                <span v-if="c.kind === 'supergroup'">{{ t('settings.kind.supergroup') }} · </span>
+                <span v-if="c.kind === 'supergroup'">{{ t('review.groupTag') }} · </span>
                 <span v-if="c.username">@{{ c.username }} · </span>
                 <span
                   v-else
                   class="inline-flex items-center gap-1"
                   :class="group.decision === 'unsubscribe' ? 'font-medium text-danger' : ''"
                   ><AppIcon name="lock" :size="11" />{{
-                    group.decision === 'unsubscribe' ? t('review.noWayBack') : t('deck.private')
+                    group.decision === 'unsubscribe'
+                      ? t('review.noWayBack')
+                      : t(c.kind === 'supergroup' ? 'group.deck.private' : 'deck.private')
                   }}</span
                 ><span v-if="!c.username"> · </span>
                 <span v-if="c.last_post_at">{{ relativeTime(c.last_post_at, locale) }}</span>
