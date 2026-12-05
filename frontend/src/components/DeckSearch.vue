@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, useTemplateRef, watch } from 'vue'
+import { computed, ref, useTemplateRef, watch } from 'vue'
 
 import type { Channel } from '@/api/types'
 import { useKindI18n } from '@/composables/useKindI18n'
 import { useDeckStore } from '@/stores/deck'
 
+import BaseDialog from './BaseDialog.vue'
 import ChannelAvatar from './ChannelAvatar.vue'
 
 const emit = defineEmits<{ close: [] }>()
@@ -16,7 +17,6 @@ const LIMIT = 8
 const query = ref('')
 const selected = ref(0)
 const input = useTemplateRef<HTMLInputElement>('input')
-onMounted(() => input.value?.focus())
 
 /** Every card of the deck: the ones still to decide, then the ones decided. */
 const all = computed<Channel[]>(() => [
@@ -52,19 +52,13 @@ function onKey(e: KeyboardEvent) {
   if (e.key === 'ArrowDown' && n) selected.value = (selected.value + 1) % n
   else if (e.key === 'ArrowUp' && n) selected.value = (selected.value - 1 + n) % n
   else if (e.key === 'Enter') go(matches.value[selected.value])
-  else if (e.key === 'Escape') emit('close')
   else return
   e.preventDefault()
 }
 </script>
 
 <template>
-  <!-- data-hotkeys-off: typing here must not decide cards -->
-  <div
-    data-hotkeys-off
-    class="fixed inset-0 z-40 flex justify-center bg-bg/50 px-4 pt-[18vh]"
-    @pointerdown.self="emit('close')"
-  >
+  <BaseDialog placement="top" :initial-focus="() => input" @close="emit('close')">
     <div
       role="dialog"
       aria-modal="true"
@@ -123,7 +117,7 @@ function onKey(e: KeyboardEvent) {
         {{ t('search.nothing') }}
       </p>
     </div>
-  </div>
+  </BaseDialog>
 </template>
 
 <style scoped>

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useEventListener, useNow } from '@vueuse/core'
+import { useNow } from '@vueuse/core'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -9,6 +9,7 @@ import { useNetworkStore } from '@/stores/network'
 import { relativeTime } from '@/utils/format'
 
 import AppIcon from './AppIcon.vue'
+import BaseDialog from './BaseDialog.vue'
 import QrCode from './QrCode.vue'
 
 const emit = defineEmits<{ close: [] }>()
@@ -144,22 +145,13 @@ function close() {
 }
 
 onBeforeUnmount(() => network.disconnect())
-useEventListener(window, 'keydown', onKey)
 
-function onKey(e: KeyboardEvent) {
-  if (e.key !== 'Escape' || editing.value !== null) return
-  e.preventDefault()
-  if (!request.value) close()
-}
+const base = useTemplateRef<InstanceType<typeof BaseDialog>>('base')
 </script>
 
 <template>
-  <!-- data-hotkeys-off: while open, the deck's own keys stay quiet -->
-  <div
-    data-hotkeys-off
-    class="fixed inset-0 z-50 flex items-center justify-center bg-bg/70 p-4 backdrop-blur-[2px]"
-    @pointerdown.self="request ? undefined : close()"
-  >
+  <!-- A phone asking to be let in waits for an answer: neither Esc nor a click outside drops it -->
+  <BaseDialog ref="base" :dismissible="!request" @close="close">
     <!-- The panel comes in once the state is known, and fades from one view to the other -->
     <Transition
       mode="out-in"
@@ -167,6 +159,7 @@ function onKey(e: KeyboardEvent) {
       enter-active-class="transition duration-200 ease-out"
       leave-to-class="opacity-0 scale-[.98]"
       leave-active-class="transition duration-100 ease-in"
+      @after-enter="base?.focusIn()"
     >
       <!-- Pairing: what it is, the toggle, the steps; the QR on the right -->
       <div
@@ -176,6 +169,7 @@ function onKey(e: KeyboardEvent) {
         :aria-label="t('phone.title')"
         class="grid w-full max-w-[820px] overflow-hidden rounded-2xl border border-border-2 bg-surface shadow-card transition md:grid-cols-[1fr_300px]"
         :class="request ? 'pointer-events-none opacity-35 blur-[1px]' : ''"
+        :inert="!!request"
       >
         <div class="p-7">
           <div class="flex items-start justify-between gap-4">
@@ -369,9 +363,13 @@ function onKey(e: KeyboardEvent) {
       enter-active-class="transition duration-200 ease-out"
       leave-to-class="opacity-0 scale-[.97]"
       leave-active-class="transition duration-100 ease-in"
+      @after-enter="(el) => (el as HTMLElement).focus()"
+      @after-leave="base?.focusIn()"
     >
+      <!-- Focused itself, not on "Connect": Enter must not let a stranger in -->
       <div
         v-if="ready && mode === 'pair' && request && pairing"
+        tabindex="-1"
         role="alertdialog"
         aria-modal="true"
         :aria-label="t('phone.requestTitle', { name: request.name })"
@@ -407,7 +405,7 @@ function onKey(e: KeyboardEvent) {
         <p v-if="failure" class="mt-3 text-[13px] text-danger">{{ failure }}</p>
       </div>
     </Transition>
-  </div>
+  </BaseDialog>
 </template>
 
 <style scoped>
