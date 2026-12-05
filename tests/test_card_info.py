@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from pathlib import Path
+
 import httpx
 import pytest
 
@@ -11,6 +13,7 @@ from channels_cleaner.telegram import (
     GatewayError,
     MockGateway,
     RequestRefusedError,
+    StaleFileError,
     color_index,
 )
 from tests.conftest import get_json, login, open_dao
@@ -146,6 +149,72 @@ async def test_a_flood_wait_on_pictures_holds_the_next_ones(
 
     assert statuses == [429, 429]
     assert calls == ids[:1]
+
+
+async def test_a_photo_changed_since_the_sync_is_looked_up_and_fetched(
+    client: httpx.AsyncClient, ctx: AppContext, gateway: MockGateway, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await login(client, ctx)
+    cid = next(
+        c["id"] for c in (await get_json(client, "/api/channels", params={"state": "all"}))["items"] if c["avatar_url"]
+    )
+    draw = gateway.download_avatar
+    asked: list[str] = []
+
+    async def download(channel_id: int, file_id: str, dest: Path) -> Path | None:
+        asked.append(file_id)
+
+        if file_id != "new-photo":
+            raise StaleFileError("FILE_ID_INVALID")
+
+        return await draw(channel_id, file_id, dest)
+
+    async def current_photo(channel_id: int) -> tuple[str, str] | None:
+        return "new-photo", "new-unique"
+
+    monkeypatch.setattr(gateway, "download_avatar", download)
+    monkeypatch.setattr(gateway, "current_photo", current_photo)
+
+    assert (await client.get(f"/api/channels/{cid}/avatar")).status_code == 200
+    assert asked[1:] == ["new-photo"]
+
+    async with open_dao(ctx) as dao:
+        row = await dao.get_channel(ctx.auth.account_id, cid)
+
+    # Saved: the list gives the new picture's address, and the next sync would read the same
+    assert row is not None
+    assert (row.photo_file_id, row.photo_unique_id) == ("new-photo", "new-unique")
+
+
+async def test_a_photo_still_refused_after_a_lookup_is_taken_as_missing(
+    client: httpx.AsyncClient, ctx: AppContext, gateway: MockGateway, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await login(client, ctx)
+    ids = [
+        c["id"] for c in (await get_json(client, "/api/channels", params={"state": "all"}))["items"] if c["avatar_url"]
+    ][:2]
+    lookups: list[int] = []
+
+    async def download(*_: object) -> Path | None:
+        raise StaleFileError("FILE_ID_INVALID")
+
+    async def current_photo(channel_id: int) -> tuple[str, str] | None:
+        lookups.append(channel_id)
+
+        if channel_id == ids[1]:
+            raise RequestRefusedError("CHANNEL_PRIVATE")
+
+        return "same-photo", "same-unique"
+
+    monkeypatch.setattr(gateway, "download_avatar", download)
+    monkeypatch.setattr(gateway, "current_photo", current_photo)
+
+    for cid in ids:
+        assert (await client.get(f"/api/channels/{cid}/avatar")).status_code == 404
+        # remembered: not looked up again
+        assert (await client.get(f"/api/channels/{cid}/avatar")).status_code == 404
+
+    assert lookups == ids
 
 
 def test_a_card_opens_its_chat_in_telegram_at_the_last_post() -> None:

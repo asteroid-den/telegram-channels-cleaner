@@ -111,6 +111,17 @@ class ChannelDAO:
 
         await self.session.execute(statement)
 
+    async def set_channel_photo(
+        self, account_id: int, channel_id: int, file_id: str | None, unique_id: str | None
+    ) -> None:
+        statement = (
+            update(Channel)
+            .where(Channel.account_id == account_id, Channel.channel_id == channel_id)
+            .values(photo_file_id=file_id, photo_unique_id=unique_id)
+        )
+
+        await self.session.execute(statement)
+
     async def set_channel_role(self, account_id: int, channel_id: int, role: ChatRole) -> None:
         statement = (
             update(Channel).where(Channel.account_id == account_id, Channel.channel_id == channel_id).values(role=role)
