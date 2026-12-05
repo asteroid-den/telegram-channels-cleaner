@@ -103,8 +103,10 @@ const stack = computed(() =>
   ),
 )
 const shown = computed(() => stack.value.slice(0, DEPTH))
+/** Cards never got to: not the one done a moment ago that is still held on top with its stamp. */
+const untouched = computed(() => stack.value.filter((i) => !holding.has(i.channel_id)).length)
 /** Stopped (or broken off) with cards still in the stack: they stay, dimmed. */
-const stopped = computed(() => finished.value && stack.value.length > 0)
+const stopped = computed(() => finished.value && untouched.value > 0)
 
 function phaseOf(item: ApplyItem, k: number): Phase {
   if (intro.on) return 'waiting'
@@ -258,7 +260,7 @@ const SECONDS_PER_ITEM = 2.6
 const subtitle = computed(() => {
   const s = state.value
   if (finished.value) {
-    const left = stack.value.length
+    const left = untouched.value
     return [
       t('apply.summary', { done: s.done, total: s.total }),
       s.failed ? t('apply.summaryFailed', { n: s.failed }) : '',
@@ -582,7 +584,7 @@ const avatarUrl = (item: ApplyItem) =>
           ><AppIcon name="clock" :size="13" :stroke="2.5"
         /></span>
         <span class="min-w-0 flex-1 text-[14.5px] font-medium">
-          {{ t('apply.left', { n: stack.length }) }}
+          {{ t('apply.left', { n: untouched }) }}
           <small class="block text-[12px] font-normal text-faint">{{ t('apply.leftHint') }}</small>
         </span>
       </div>
