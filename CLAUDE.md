@@ -205,7 +205,8 @@ every error answer against what its route lists (conftest `check_error_is_declar
 plugin). A test checks every class is complete and TYPEs are unique. "No picture" is `PictureNotFound` (JSON 404).
 `kurigram_gateway.telegram_errors()`
 maps FloodWait/RPCError/OSError/TimeoutError to the gateway's errors; downloads raise on network errors instead of
-caching "no picture". Started offline, `context.boot` retries (2, 5, 10, 30, 60 s…) and publishes `connect_failed`;
+caching "no picture". An avatar whose file id Telegram refuses (`StaleFileError`: FILE_ID_INVALID, the photo changed
+since the sync) is looked up once (`current_photo`, raw GetChannels), saved to the row and fetched again. Started offline, `context.boot` retries (2, 5, 10, 30, 60 s…) and publishes `connect_failed`;
 the login screen shows it and clears it once connected.
 
 Key behaviours / decisions (agreed with the user):
