@@ -26,7 +26,7 @@ Talk to the user in **Russian**. Code, comments, commits and README are in Engli
 - 2.0.0: phone access (pairing QR + cookie, mobile layout), managed chats, the apply screen as a stack, search.
   2.0.1: smooth card drag in Firefox; phone access hardened (secrets/irreversible = computer only, no auto-on in
   another network). 2.0.2: a phone isn't offered what only the computer does (login, accounts, 2FA, deletions).
-  Next on the plan: the rest of the frontend audit (BaseDialog with focus handling, splitting the deck store, smaller items).
+  Next on the plan: the rest of the frontend audit (splitting the deck store, smaller items).
 - Commit author email = personal gmail from global git config (already public); keep it.
 - `mockups/` — static HTML mockups. Ignored via `.git/info/exclude`, not committed.
 - `data/` — local sessions/DB/media (gitignored). Contains the user's mock DB from earlier runs.
@@ -107,7 +107,8 @@ src/channels_cleaner/
                   gives the body or throws ApiError; every request gives up after 30 s (`timeout`), writes after 15 s
 frontend/src/     Vue 3 + Vite + TS, Pinia, vue-router, vue-i18n (en/ru), Tailwind v4
   stores/         auth (SSE), deck (queue, undo history, prefetch 8 ahead), apply (SSE), ui
-  components/     SwipeDeck (pointer swipe + fly-out), ChannelCard, PulseChart, AppHeader…
+  components/     SwipeDeck (pointer swipe + fly-out), ChannelCard, PulseChart, AppHeader…; BaseDialog = every modal's
+                  overlay: Esc/click outside (`dismissible`), Tab kept inside (`inert` parts skipped), focus back on close
   views/          Login, Deck (3 columns), Review, Apply (avatar deck animation), Results
   utils/color.ts  dominant avatar colour → --ch/--ch2 CSS vars (useChannelColor composable)
 ```
