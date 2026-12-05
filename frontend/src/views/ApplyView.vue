@@ -135,6 +135,10 @@ function slotStyle(item: ApplyItem, k: number) {
   }
 }
 
+/**
+ * Set by the card on top, never cleared: the one flying off calls its ref with null after the new top has set itself,
+ * which measured nothing and let the list below slide under the stack once no more cards came in behind.
+ */
 const topCard = ref<HTMLElement | null>(null)
 const { height: topHeight } = useElementSize(topCard, undefined, { box: 'border-box' })
 const stageEl = ref<HTMLElement | null>(null)
@@ -387,7 +391,7 @@ const avatarUrl = (item: ApplyItem) =>
         <div
           v-for="(item, k) in shown"
           :key="item.channel_id"
-          :ref="(el) => k === 0 && (topCard = el as HTMLElement)"
+          :ref="(el) => k === 0 && el && (topCard = el as HTMLElement)"
           data-slot
           :data-id="item.channel_id"
           class="slot tinted absolute top-0 left-0 w-full origin-bottom"
