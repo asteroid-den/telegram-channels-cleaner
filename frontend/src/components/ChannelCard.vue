@@ -4,7 +4,7 @@ import { useI18n } from 'vue-i18n'
 import type { Channel } from '@/api/types'
 import { useKindI18n } from '@/composables/useKindI18n'
 import { useNarrow } from '@/composables/useNarrow'
-import { useDeckStore } from '@/stores/deck'
+import { useAdminsStore } from '@/stores/admins'
 import { ageShort, compactNumber, fullDate, pulseAxis, relativeTime } from '@/utils/format'
 import { verdictOf } from '@/utils/verdict'
 
@@ -25,9 +25,9 @@ const pluralCount = (n: number) => (n >= 1000 ? 1000 : n)
 const verdict = computed(() => verdictOf(props.channel))
 
 /** On a chat the user owns: how many others could take it over, once Telegram has said. */
-const deck = useDeckStore()
+const admins = useAdminsStore()
 const otherAdmins = computed(() =>
-  props.channel.role === 'owner' ? deck.admins[props.channel.id] : undefined,
+  props.channel.role === 'owner' ? admins.byChat[props.channel.id] : undefined,
 )
 
 /** A card met again while rewinding shows what was decided for it. */
