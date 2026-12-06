@@ -107,7 +107,9 @@ src/channels_cleaner/
                   frontend/src/api/client.ts: openapi-fetch over the same schema; `unwrap(api.GET('/api/…', {params}))`
                   gives the body or throws ApiError; every request gives up after 30 s (`timeout`), writes after 15 s
 frontend/src/     Vue 3 + Vite + TS, Pinia, vue-router, vue-i18n (en/ru), Tailwind v4
-  stores/         auth (SSE), deck (queue, undo history, prefetch 8 ahead), apply (SSE), ui
+  stores/         auth (SSE), deck (queue, trail, decisions, undo; its parts in stores/deck/: view = kind/role/prefs,
+                  rewind = cursor, writes = one at a time + settled, prefetch = 8 ahead), sync (list sync SSE),
+                  admins (successor candidates), apply (SSE), ui
   components/     SwipeDeck (pointer swipe + fly-out), ChannelCard, PulseChart, AppHeader…; BaseDialog = every modal's
                   overlay: Esc/click outside (`dismissible`), Tab kept inside (`inert` parts skipped), focus back on close
   views/          Login, Deck (3 columns), Review, Apply (avatar deck animation), Results
