@@ -4,24 +4,29 @@ import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from
 import { useRouter } from 'vue-router'
 
 import type { ChatAdmin, Decision } from '@/api/types'
-import AppIcon, { type IconName } from '@/components/AppIcon.vue'
+import AppIcon from '@/components/AppIcon.vue'
 import DeckProgress from '@/components/DeckProgress.vue'
 import DeckSearch from '@/components/DeckSearch.vue'
+import DeckEmpty from '@/components/deck/DeckEmpty.vue'
+import DeckKeys from '@/components/deck/DeckKeys.vue'
+import DeckSyncing from '@/components/deck/DeckSyncing.vue'
+import DeckZones from '@/components/deck/DeckZones.vue'
 import SuccessorPicker from '@/components/SuccessorPicker.vue'
 import SwipeDeck from '@/components/SwipeDeck.vue'
 import { useChannelColor } from '@/composables/useChannelColor'
-import { useNarrow } from '@/composables/useNarrow'
-import { useKindI18n } from '@/composables/useKindI18n'
+import { useDeckKeys } from '@/composables/useDeckKeys'
 import { useHotkeys } from '@/composables/useHotkeys'
+import { useKindI18n } from '@/composables/useKindI18n'
+import { useNarrow } from '@/composables/useNarrow'
+import { useProgressChip } from '@/composables/useProgressChip'
 import { useAdminsStore } from '@/stores/admins'
 import { useApplyStore } from '@/stores/apply'
 import { useConnectionStore } from '@/stores/connection'
 import { type DecisionExtra, useDeckStore } from '@/stores/deck'
 import { useSyncStore } from '@/stores/sync'
 import { useUiStore } from '@/stores/ui'
-import { DECISIONS, strong } from '@/utils/decisions'
 
-const { t, tk } = useKindI18n()
+const { t } = useKindI18n()
 const deck = useDeckStore()
 const sync = useSyncStore()
 const admins = useAdminsStore()
@@ -31,6 +36,13 @@ const swiper = useTemplateRef<InstanceType<typeof SwipeDeck>>('swiper')
 const narrow = useNarrow()
 const connection = useConnectionStore()
 const ui = useUiStore()
+// What the card on top can be told, and what each action is called there: worked out once, handed to the keys and zones
+const { owned, canFreeLink, keys, shortLabel, zoneLabel } = useDeckKeys(() => deck.current)
+const zoneLabels = computed(() => ({
+  unsubscribe: zoneLabel('unsubscribe'),
+  keep: zoneLabel('keep'),
+}))
+const chip = useProgressChip()
 
 useChannelColor(computed(() => deck.current))
 
@@ -84,10 +96,6 @@ function review() {
   if (deck.counts.pending > 0) void router.push('/review')
 }
 
-/** A chat the user owns: leaving it means choosing what becomes of it first. */
-const owned = computed(() => deck.current?.role === 'owner')
-const canFreeLink = computed(() => owned.value && !!deck.current?.username)
-
 // Its admins show on the card, and are ready when the picker opens
 watch(
   () => deck.current,
@@ -98,7 +106,6 @@ watch(
 )
 
 const picking = ref(false)
-const modKey = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl'
 const { searching } = storeToRefs(ui)
 // What the next decision carries: the successor picked for a transfer
 let extra: DecisionExtra = {}
@@ -143,131 +150,13 @@ useHotkeys(
   { repeat: ['mod+ArrowLeft', 'mod+ArrowRight'] },
 )
 
-const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
-
-function onFlinging(decision: Decision, from: DOMRect) {
-  // "later" doesn't move the deck forward, and neither does changing an earlier decision
-  if (decision === 'skip' || deck.rewinding) return
-  const target = document.querySelector('[data-progress-edge]')?.getBoundingClientRect()
-  deck.chipsInFlight += 1
-  const land = () => {
-    deck.chipsInFlight = Math.max(0, deck.chipsInFlight - 1)
-    deck.landed += 1
-  }
-  if (!target || reduceMotion.matches) return void setTimeout(land, 200)
-
-  const chip = document.createElement('div')
-  chip.className = `chip ${strong(decision)}`
-  chip.textContent = '+1'
-  chip.setAttribute('aria-hidden', 'true')
-  document.body.appendChild(chip)
-  const x0 = from.left + from.width / 2 - 18
-  const y0 = from.top + 36
-  const x1 = target.left + target.width / 2 - 18
-  const y1 = target.top + target.height / 2 - 12
-  const mx = (x0 + x1) / 2 + (decision === 'keep' ? 70 : -70)
-  const my = Math.min(y0, y1) + 20
-  chip.animate(
-    [
-      { transform: `translate(${x0}px, ${y0}px) scale(.6)`, opacity: 0 },
-      { transform: `translate(${x0}px, ${y0 - 30}px) scale(1.1)`, opacity: 1, offset: 0.2 },
-      { transform: `translate(${mx}px, ${my}px) scale(1)`, opacity: 1, offset: 0.6 },
-      { transform: `translate(${x1}px, ${y1}px) scale(.5)`, opacity: 0.3 },
-    ],
-    { duration: 650, easing: 'cubic-bezier(.5,0,.4,1)' },
-  ).onfinish = () => {
-    chip.remove()
-    land()
-  }
-}
-
-function zoneMove(e: PointerEvent) {
-  const el = e.currentTarget as HTMLElement
-  const r = el.getBoundingClientRect()
-  el.style.setProperty('--mx', `${e.clientX - r.left}px`)
-  el.style.setProperty('--my', `${e.clientY - r.top}px`)
-}
-function zoneEnter(decision: 'keep' | 'unsubscribe') {
-  if (swiper.value && !swiper.value.busy) swiper.value.preview = decision
-}
-function zoneLeave() {
-  if (swiper.value) swiper.value.preview = null
+/** A side zone under the pointer leans the card toward it, unless one is in flight. */
+function preview(decision: 'keep' | 'unsubscribe' | null) {
+  if (swiper.value && (decision === null || !swiper.value.busy)) swiper.value.preview = decision
 }
 
 const showSync = computed(() => sync.running && deck.items.length === 0)
 const empty = computed(() => deck.loaded && !sync.running && deck.items.length === 0)
-
-interface Key {
-  id: Decision
-  kbd: string
-  shortcut: string
-  label: string
-  cls?: string
-  kbdAfter?: boolean
-}
-
-/** The left key leaves; what that means depends on the user's place in the chat. */
-const leaveLabel = computed(() =>
-  owned.value
-    ? 'actions.transfer'
-    : deck.current?.role === 'admin'
-      ? 'actions.leave'
-      : 'actions.unsubscribe',
-)
-const KEYS = computed<Key[]>(() => [
-  {
-    id: 'unsubscribe',
-    kbd: '←',
-    shortcut: 'ArrowLeft',
-    label: leaveLabel.value,
-    cls: 'text-danger',
-  },
-  { id: 'skip', kbd: '↓', shortcut: 'ArrowDown', label: 'actions.skip' },
-  ...(canFreeLink.value
-    ? [{ id: 'free_link' as const, kbd: 'L', shortcut: 'L', label: 'actions.freeLink' }]
-    : []),
-  { id: 'mute', kbd: 'M', shortcut: 'M', label: 'actions.mute' },
-  { id: 'archive', kbd: 'A', shortcut: 'A', label: 'actions.archive' },
-  {
-    id: 'keep',
-    kbd: '→',
-    shortcut: 'ArrowRight',
-    label: 'actions.keep',
-    cls: 'text-success',
-    kbdAfter: true,
-  },
-])
-
-/** On a phone the keys become round buttons under the thumb: an icon each, the label under it. */
-const roundIcon = (decision: Decision): IconName =>
-  // "later" points where the card goes, as the key does
-  decision === 'skip' ? 'arrowDown' : DECISIONS[decision].icon
-const ROUND_SHORT = computed<Record<string, string>>(() => ({
-  unsubscribe: owned.value
-    ? 'actions.transferShort'
-    : deck.current?.role === 'admin'
-      ? 'actions.leave'
-      : 'actions.unsubscribeShort',
-  skip: 'actions.skip',
-  free_link: 'actions.freeLinkShort',
-  mute: 'actions.muteShort',
-  archive: 'actions.archiveShort',
-  keep: 'actions.keep',
-}))
-
-const zoneLabel = (id: 'keep' | 'unsubscribe') =>
-  id === 'keep'
-    ? 'deck.zoneKeep'
-    : owned.value
-      ? 'deck.zoneTransfer'
-      : leaveLabel.value === 'actions.leave'
-        ? 'actions.leave'
-        : 'deck.zoneLeave'
-
-const ZONES = [
-  { id: 'unsubscribe', cls: 'zone-l left-0', hint: 'right-9' },
-  { id: 'keep', cls: 'zone-r right-0', hint: 'left-9' },
-] as const
 </script>
 
 <template>
@@ -294,55 +183,8 @@ const ZONES = [
       </div>
     </div>
 
-    <section
-      v-if="showSync"
-      class="flex flex-1 flex-col items-center justify-center gap-4 text-center"
-    >
-      <div class="font-mono text-6xl font-bold tabular-nums">{{ sync.state?.fetched ?? 0 }}</div>
-      <div>
-        <h1 class="text-lg font-semibold">{{ tk('sync.title') }}</h1>
-        <p class="mt-1 text-muted">{{ t('sync.found', sync.state?.fetched ?? 0) }}</p>
-      </div>
-      <div class="skeleton h-1 w-64" />
-      <p v-if="sync.state?.flood_wait" class="text-sm text-warn">
-        {{ t('sync.floodWait', { s: sync.state.flood_wait }) }}
-      </p>
-    </section>
-
-    <section
-      v-else-if="empty"
-      class="flex flex-1 flex-col items-center justify-center gap-5 text-center"
-    >
-      <div
-        class="flex h-16 w-16 items-center justify-center rounded-2xl bg-success-soft text-success"
-      >
-        <AppIcon name="check" :size="30" :stroke="2.5" />
-      </div>
-      <div>
-        <h1 class="text-2xl font-bold">{{ t('deck.emptyTitle') }}</h1>
-        <p class="mt-1 text-muted">
-          {{
-            deck.counts.total
-              ? tk('deck.emptyText')
-              : deck.prefs.archive !== 'all'
-                ? t('deck.emptyFilter')
-                : tk('deck.emptyNoChannels')
-          }}
-        </p>
-        <p v-if="sync.state?.error" class="mt-3 text-sm text-danger">
-          {{ t('sync.error', { msg: sync.state.error }) }}
-        </p>
-      </div>
-      <div class="flex gap-2">
-        <button v-if="deck.history.length" class="key" @click="undo">
-          <kbd>⌫</kbd>{{ t('actions.undo') }}
-        </button>
-        <RouterLink v-if="deck.counts.pending" to="/review" class="key">
-          {{ t('deck.applyCta', { n: deck.counts.pending }) }}<kbd>↵</kbd>
-        </RouterLink>
-        <RouterLink v-else to="/results" class="key">{{ t('account.results') }}</RouterLink>
-      </div>
-    </section>
+    <DeckSyncing v-if="showSync" />
+    <DeckEmpty v-else-if="empty" @undo="undo" />
 
     <section
       v-else-if="deck.loaded"
@@ -369,23 +211,7 @@ const ZONES = [
           <span class="text-faint max-md:hidden">· Ctrl ← / →</span>
         </p>
         <!-- clickable side zones: the same as swiping toward them -->
-        <button
-          v-for="z in ZONES"
-          :key="z.id"
-          tabindex="-1"
-          aria-hidden="true"
-          class="zone absolute inset-y-0 w-[calc(50%-260px)] max-md:hidden"
-          :class="z.cls"
-          @pointermove="zoneMove"
-          @pointerenter="zoneEnter(z.id)"
-          @pointerleave="zoneLeave"
-          @click="act(z.id)"
-        >
-          <span class="zone-hint" :class="z.hint">
-            <kbd v-if="z.id === 'unsubscribe'">←</kbd>{{ t(zoneLabel(z.id))
-            }}<kbd v-if="z.id === 'keep'">→</kbd>
-          </span>
-        </button>
+        <DeckZones :labels="zoneLabels" @act="act" @preview="preview" />
 
         <!-- On a phone: the width less the margins, and a height that leaves no hollow in the card (the rest is air
              around it); the next card peeks out below -->
@@ -398,51 +224,20 @@ const ZONES = [
             :returning="deck.returning"
             :pick-on-left="owned"
             @decide="onDecide"
-            @flinging="onFlinging"
+            @flinging="chip.fly"
             @pick="onPick"
           />
         </div>
       </div>
 
-      <div
-        v-if="narrow"
-        class="relative z-10 flex w-full justify-center px-2 pt-4 pb-[calc(14px+env(safe-area-inset-bottom))] transition-opacity"
-        :class="[
-          connection.offline ? 'pointer-events-none opacity-35' : '',
-          KEYS.length > 5 ? 'six' : 'gap-2.5',
-        ]"
-      >
-        <button
-          v-for="k in KEYS"
-          :key="k.id"
-          class="round"
-          :class="[k.cls, pressed === k.id ? 'pressed' : '']"
-          @click="act(k.id)"
-        >
-          <span class="disc"><AppIcon :name="roundIcon(k.id)" :size="20" :stroke="2" /></span>
-          <span class="text-xs text-muted">{{ t(ROUND_SHORT[k.id]!) }}</span>
-        </button>
-      </div>
-      <div
-        v-else
-        class="relative z-10 flex flex-wrap justify-center gap-2 pt-4 pb-7 transition-opacity"
-        :class="connection.offline ? 'pointer-events-none opacity-35' : ''"
-      >
-        <button
-          v-for="k in KEYS"
-          :key="k.id"
-          class="key"
-          :class="[k.cls, pressed === k.id ? 'pressed' : '']"
-          :aria-keyshortcuts="k.shortcut"
-          @click="act(k.id)"
-        >
-          <kbd v-if="!k.kbdAfter">{{ k.kbd }}</kbd>{{ t(k.label)
-          }}<kbd v-if="k.kbdAfter">{{ k.kbd }}</kbd>
-        </button>
-        <button class="key ml-3 text-muted" aria-keyshortcuts="Control+K" @click="searching = true">
-          <kbd>{{ modKey }} K</kbd>{{ t('search.key') }}
-        </button>
-      </div>
+      <DeckKeys
+        :keys="keys"
+        :short-label="shortLabel"
+        :pressed="pressed"
+        :offline="connection.offline"
+        @act="act"
+        @search="searching = true"
+      />
       <!-- like "back to top" on a long page: back to where the undecided channels start -->
       <Transition
         enter-from-class="opacity-0 translate-y-2"
@@ -490,128 +285,5 @@ const ZONES = [
     rgb(var(--ch) / var(--glow-strength)),
     transparent 70%
   );
-}
-
-/* The glow is not clipped by the zone: it runs on under the card, which covers it. */
-.round {
-  display: flex;
-  width: 52px;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-  white-space: nowrap;
-}
-/* Six of them (a chat you own) share the width: each label gets its whole column, the discs shrink to fit */
-.six {
-  gap: 4px;
-}
-.six .round {
-  width: auto;
-  max-width: 68px;
-  min-width: 0;
-  flex: 1 1 0;
-}
-.six .round > span:last-child {
-  font-size: 11px;
-}
-.round .disc {
-  display: flex;
-  width: min(52px, 100%);
-  aspect-ratio: 1;
-  align-items: center;
-  justify-content: center;
-  border-radius: 9999px;
-  border: 1px solid var(--border-2);
-  background: var(--surface);
-  color: var(--muted);
-  transition: transform 0.12s;
-}
-.round.text-danger .disc {
-  color: var(--danger);
-  border-color: color-mix(in srgb, var(--danger) 35%, transparent);
-}
-.round.text-success .disc {
-  color: var(--success);
-  border-color: color-mix(in srgb, var(--success) 35%, transparent);
-}
-.round:active .disc,
-.round.pressed .disc {
-  transform: scale(0.9);
-}
-
-.zone {
-  --glow-r: 420px;
-  cursor: pointer;
-}
-.zone::before {
-  content: '';
-  position: absolute;
-  /* The layer reaches a glow radius past the zone, so the gradient fades out instead of being cut
-     by a horizontal line at the top and bottom of the zone. */
-  inset: calc(-1 * var(--glow-r)) 0;
-  pointer-events: none;
-  opacity: 0;
-  transition: opacity 0.2s;
-  background: radial-gradient(
-    var(--glow-r) circle at calc(var(--mx, 50%) + var(--glow-shift, 0px))
-      calc(var(--my, 50%) + var(--glow-r)),
-    var(--zone-color),
-    transparent 70%
-  );
-}
-.zone-l::before {
-  right: -320px;
-}
-.zone-r::before {
-  /* this layer starts 320px left of the zone, so the cursor point shifts by as much */
-  left: -320px;
-  --glow-shift: 320px;
-}
-.zone-l {
-  --zone-color: color-mix(in srgb, var(--danger) 20%, transparent);
-}
-.zone-r {
-  --zone-color: color-mix(in srgb, var(--success) 18%, transparent);
-}
-.zone:hover::before {
-  opacity: 1;
-}
-/* A click zone, not a control to tab to: a click after using the keys must not leave a focus ring on it */
-.zone:focus-visible {
-  outline: none;
-}
-.zone-hint {
-  position: absolute;
-  top: 42%;
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-  font-family: var(--font-display);
-  font-size: 16px;
-  font-weight: 600;
-  opacity: 0;
-  transition:
-    opacity 0.2s,
-    translate 0.25s;
-}
-.zone-l .zone-hint {
-  color: var(--danger);
-  translate: 10px 0;
-}
-.zone-r .zone-hint {
-  color: var(--success);
-  translate: -10px 0;
-}
-.zone:hover .zone-hint {
-  opacity: 1;
-  translate: 0 0;
-}
-.zone-hint kbd {
-  font-family: var(--font-mono);
-  font-size: 11px;
-  border: 1px solid currentColor;
-  border-radius: 5px;
-  padding: 0 0.35rem;
-  opacity: 0.7;
 }
 </style>
