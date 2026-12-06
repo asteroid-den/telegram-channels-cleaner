@@ -26,6 +26,8 @@ export const useUiStore = defineStore('ui', () => {
   const theme = ref<Theme>(readTheme())
   const locale = ref<Locale>(i18n.global.locale.value as Locale)
   const mock = ref(false)
+  /** The pause between two applied actions, seconds: the server's setting (the defaults until it has answered). */
+  const applyDelay = ref({ min: 1.5, max: 3 })
   const toasts = ref<Toast[]>([])
   /** The deck's search (Ctrl+K, or the header's button on a phone) */
   const searching = ref(false)
@@ -70,7 +72,7 @@ export const useUiStore = defineStore('ui', () => {
   }
   /** A request that failed, in a toast. */
   function report(err: unknown) {
-    toast(i18n.global.t('login.errors.generic', { msg: errorText(err) }))
+    toast(i18n.global.t('common.error', { msg: errorText(err) }))
   }
 
   function dismiss(id: number) {
@@ -81,6 +83,7 @@ export const useUiStore = defineStore('ui', () => {
     try {
       const health = await unwrap(api.GET('/api/health'))
       mock.value = health.mock
+      applyDelay.value = { min: health.apply_delay_min, max: health.apply_delay_max }
     } catch {
       /* backend not up yet */
     }
@@ -91,6 +94,7 @@ export const useUiStore = defineStore('ui', () => {
     theme,
     locale,
     mock,
+    applyDelay,
     toasts,
     toggleTheme,
     toggleLocale,

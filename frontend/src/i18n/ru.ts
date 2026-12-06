@@ -34,6 +34,7 @@ const ru: typeof en = {
   },
   app: { name: 'Channels Cleaner' },
   common: {
+    error: 'Что-то пошло не так: {msg}',
     cancel: 'Отмена',
     retry: 'Повторить',
     loadFailed: 'Не удалось загрузить: {msg}',
@@ -212,7 +213,6 @@ const ru: typeof en = {
       invalid_password: 'Неверный пароль.',
       invalid_phone: 'Некорректный номер телефона.',
       flood_wait: 'Telegram просит подождать {s} с перед следующей попыткой.',
-      generic: 'Что-то пошло не так: {msg}',
       connect_failed: 'Нет связи с Telegram. Пробуем подключиться снова…',
     },
   },

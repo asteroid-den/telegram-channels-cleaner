@@ -6539,12 +6539,22 @@
           "mock": {
             "type": "boolean",
             "title": "Mock"
+          },
+          "apply_delay_min": {
+            "type": "number",
+            "title": "Apply Delay Min"
+          },
+          "apply_delay_max": {
+            "type": "number",
+            "title": "Apply Delay Max"
           }
         },
         "type": "object",
         "required": [
           "version",
-          "mock"
+          "mock",
+          "apply_delay_min",
+          "apply_delay_max"
         ],
         "title": "HealthResponse"
       },

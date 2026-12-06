@@ -64,9 +64,9 @@ function describe(err: unknown): string {
   if (err instanceof ApiError) {
     if (err.type === 'flood_wait') return t('login.errors.flood_wait', { s: err.retryAfter ?? '?' })
     const key = `login.errors.${err.type}`
-    return te(key) ? t(key) : t('login.errors.generic', { msg: err.message })
+    return te(key) ? t(key) : t('common.error', { msg: err.message })
   }
-  return t('login.errors.generic', { msg: String(err) })
+  return t('common.error', { msg: String(err) })
 }
 
 async function attempt(action: () => Promise<void>) {
@@ -120,7 +120,7 @@ watch(
       return
     }
     if (err.startsWith('connect_failed:')) error.value = t('login.errors.connect_failed')
-    else if (!err.startsWith('flood_wait:')) error.value = t('login.errors.generic', { msg: err })
+    else if (!err.startsWith('flood_wait:')) error.value = t('common.error', { msg: err })
   },
 )
 </script>

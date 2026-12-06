@@ -33,6 +33,7 @@ export default {
   },
   app: { name: 'Channels Cleaner' },
   common: {
+    error: 'Something went wrong: {msg}',
     cancel: 'Cancel',
     retry: 'Retry',
     loadFailed: 'Couldn’t load it: {msg}',
@@ -209,7 +210,6 @@ export default {
       invalid_password: 'Wrong password.',
       invalid_phone: 'That phone number is not valid.',
       flood_wait: 'Telegram asks to wait {s}s before trying again.',
-      generic: 'Something went wrong: {msg}',
       connect_failed: 'No connection to Telegram. Trying again in the background…',
     },
   },

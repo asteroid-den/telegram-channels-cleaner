@@ -87,7 +87,13 @@ function saveDeletions() {
   // Freed a little later: some browsers start the download only after the click returns
   setTimeout(() => URL.revokeObjectURL(a.href), 1000)
 }
-const minutes = computed(() => Math.round((pending.value.length * 2.6) / 60))
+/** Roughly what an action takes besides the pause after it (Telegram's answer), seconds. */
+const ACTION_SECONDS = 0.35
+/** The run's length at the server's own pace: the average pause between actions, plus the actions themselves. */
+const minutes = computed(() => {
+  const { min, max } = ui.applyDelay
+  return Math.round((pending.value.length * ((min + max) / 2 + ACTION_SECONDS)) / 60)
+})
 /** Private chats (channels or groups) being left: without an invite link there is no way back. */
 const noWayBack = computed(
   // an owned chat left without an owner has its own block and warning: not counted twice

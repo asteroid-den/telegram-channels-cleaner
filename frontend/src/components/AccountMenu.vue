@@ -74,8 +74,7 @@ async function run(action: () => Promise<unknown> | unknown) {
   } catch (err) {
     // "Only on the computer" is already the whole message
     if (err instanceof ApiError && err.type === 'computer_only') ui.toast(err.message)
-    else
-      ui.toast(t('login.errors.generic', { msg: err instanceof Error ? err.message : String(err) }))
+    else ui.report(err)
   }
 }
 

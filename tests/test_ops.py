@@ -8,6 +8,7 @@ import threading
 from collections.abc import Iterator
 from pathlib import Path
 
+import httpx
 import pytest
 
 from channels_cleaner import logs
@@ -84,3 +85,10 @@ def test_the_healthcheck_fails_when_nothing_listens() -> None:
         port = s.getsockname()[1]
 
     assert not healthy(port, timeout=1)
+
+
+async def test_health_tells_the_pause_between_applied_actions(client: httpx.AsyncClient) -> None:
+    # The review's estimate counts on it (the test settings: 0 to 0.01 s)
+    health = (await client.get("/api/health")).json()
+
+    assert (health["apply_delay_min"], health["apply_delay_max"]) == (0, 0.01)
