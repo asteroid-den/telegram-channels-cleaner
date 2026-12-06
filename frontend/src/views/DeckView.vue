@@ -13,14 +13,18 @@ import { useChannelColor } from '@/composables/useChannelColor'
 import { useNarrow } from '@/composables/useNarrow'
 import { useKindI18n } from '@/composables/useKindI18n'
 import { useHotkeys } from '@/composables/useHotkeys'
+import { useAdminsStore } from '@/stores/admins'
 import { useApplyStore } from '@/stores/apply'
 import { useConnectionStore } from '@/stores/connection'
 import { type DecisionExtra, useDeckStore } from '@/stores/deck'
+import { useSyncStore } from '@/stores/sync'
 import { useUiStore } from '@/stores/ui'
 import { DECISIONS, strong } from '@/utils/decisions'
 
 const { t, tk } = useKindI18n()
 const deck = useDeckStore()
+const sync = useSyncStore()
+const admins = useAdminsStore()
 const apply = useApplyStore()
 const router = useRouter()
 const swiper = useTemplateRef<InstanceType<typeof SwipeDeck>>('swiper')
@@ -31,7 +35,7 @@ const ui = useUiStore()
 useChannelColor(computed(() => deck.current))
 
 onMounted(async () => {
-  deck.watchSync()
+  sync.watchEvents(() => void deck.load())
   deck.applyRunning = false
   // The apply store hears its events only on the apply screen: ask once whether a job is running (a reload during
   // it, another tab, a phone), or every swipe here would be turned down
@@ -39,7 +43,7 @@ onMounted(async () => {
   if (apply.running) void router.push('/apply')
 })
 onBeforeUnmount(() => {
-  deck.unwatchSync()
+  sync.unwatch()
   // The watch below stops with the deck: a card left in flight would otherwise hold the undo until the next swipe
   deck.moving = false
 })
@@ -88,7 +92,7 @@ const canFreeLink = computed(() => owned.value && !!deck.current?.username)
 watch(
   () => deck.current,
   (channel) => {
-    if (channel?.role === 'owner') void deck.loadAdmins(channel.id)
+    if (channel?.role === 'owner') void admins.load(channel.id)
   },
   { immediate: true },
 )
@@ -101,7 +105,7 @@ let extra: DecisionExtra = {}
 
 function onPick() {
   if (!deck.current) return
-  void deck.loadAdmins(deck.current.id)
+  void admins.load(deck.current.id)
   picking.value = true
 }
 function picked(decision: Decision, with_: DecisionExtra = {}) {
@@ -190,8 +194,8 @@ function zoneLeave() {
   if (swiper.value) swiper.value.preview = null
 }
 
-const showSync = computed(() => deck.syncing && deck.items.length === 0)
-const empty = computed(() => deck.loaded && !deck.syncing && deck.items.length === 0)
+const showSync = computed(() => sync.running && deck.items.length === 0)
+const empty = computed(() => deck.loaded && !sync.running && deck.items.length === 0)
 
 interface Key {
   id: Decision
@@ -294,14 +298,14 @@ const ZONES = [
       v-if="showSync"
       class="flex flex-1 flex-col items-center justify-center gap-4 text-center"
     >
-      <div class="font-mono text-6xl font-bold tabular-nums">{{ deck.sync?.fetched ?? 0 }}</div>
+      <div class="font-mono text-6xl font-bold tabular-nums">{{ sync.state?.fetched ?? 0 }}</div>
       <div>
         <h1 class="text-lg font-semibold">{{ tk('sync.title') }}</h1>
-        <p class="mt-1 text-muted">{{ t('sync.found', deck.sync?.fetched ?? 0) }}</p>
+        <p class="mt-1 text-muted">{{ t('sync.found', sync.state?.fetched ?? 0) }}</p>
       </div>
       <div class="skeleton h-1 w-64" />
-      <p v-if="deck.sync?.flood_wait" class="text-sm text-warn">
-        {{ t('sync.floodWait', { s: deck.sync.flood_wait }) }}
+      <p v-if="sync.state?.flood_wait" class="text-sm text-warn">
+        {{ t('sync.floodWait', { s: sync.state.flood_wait }) }}
       </p>
     </section>
 
@@ -325,8 +329,8 @@ const ZONES = [
                 : tk('deck.emptyNoChannels')
           }}
         </p>
-        <p v-if="deck.sync?.error" class="mt-3 text-sm text-danger">
-          {{ t('sync.error', { msg: deck.sync.error }) }}
+        <p v-if="sync.state?.error" class="mt-3 text-sm text-danger">
+          {{ t('sync.error', { msg: sync.state.error }) }}
         </p>
       </div>
       <div class="flex gap-2">
@@ -465,7 +469,7 @@ const ZONES = [
     <SuccessorPicker
       v-if="picking && deck.current"
       :channel="deck.current"
-      :admins="deck.admins[deck.current.id]"
+      :admins="admins.byChat[deck.current.id]"
       @transfer="pickedAdmin"
       @leave="picked('unsubscribe')"
       @delete="picked('delete')"

@@ -8,6 +8,7 @@ import { ApiError } from '@/api/client'
 import { useAuthStore } from '@/stores/auth'
 import { useDeckStore } from '@/stores/deck'
 import { onComputer } from '@/stores/network'
+import { useSyncStore } from '@/stores/sync'
 import { useUiStore } from '@/stores/ui'
 
 import type { Account } from '@/api/types'
@@ -19,6 +20,7 @@ import PhoneAccessDialog from './PhoneAccessDialog.vue'
 const { t } = useI18n()
 const auth = useAuthStore()
 const deck = useDeckStore()
+const sync = useSyncStore()
 const ui = useUiStore()
 const router = useRouter()
 
@@ -82,7 +84,7 @@ const items: { icon: IconName; label: string; danger?: boolean; action: () => un
   ...(onComputer
     ? [{ icon: 'smartphone' as const, label: 'phone.menu', action: () => (phoneOpen.value = true) }]
     : []),
-  { icon: 'refresh', label: 'account.resync', action: () => deck.resync() },
+  { icon: 'refresh', label: 'account.resync', action: () => sync.resync() },
   { icon: 'chart', label: 'account.results', action: () => router.push('/results') },
   { icon: 'undo', label: 'account.resetKeeps', action: () => deck.reset('keep') },
   {

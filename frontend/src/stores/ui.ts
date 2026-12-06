@@ -3,6 +3,7 @@ import { ref, watch } from 'vue'
 
 import { api, unwrap } from '@/api/client'
 import { i18n, storeLocale, type Locale } from '@/i18n'
+import { errorText } from '@/utils/errors'
 
 export type Theme = 'dark' | 'light'
 const THEME_KEY = 'cc.theme'
@@ -67,6 +68,10 @@ export const useUiStore = defineStore('ui', () => {
     toasts.value.push({ id, kind, text })
     setTimeout(() => dismiss(id), 5000)
   }
+  /** A request that failed, in a toast. */
+  function report(err: unknown) {
+    toast(i18n.global.t('login.errors.generic', { msg: errorText(err) }))
+  }
 
   function dismiss(id: number) {
     toasts.value = toasts.value.filter((t) => t.id !== id)
@@ -90,6 +95,7 @@ export const useUiStore = defineStore('ui', () => {
     toggleTheme,
     toggleLocale,
     toast,
+    report,
     dismiss,
     loadHealth,
   }
