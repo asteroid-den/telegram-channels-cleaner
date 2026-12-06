@@ -1,3 +1,3 @@
 """Channels Cleaner — Tinder-like cleanup of Telegram channel subscriptions."""
 
-__version__ = "2.0.2"
+__version__ = "2.0.3"
