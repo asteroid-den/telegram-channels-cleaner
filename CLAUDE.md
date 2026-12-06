@@ -110,9 +110,11 @@ frontend/src/     Vue 3 + Vite + TS, Pinia, vue-router, vue-i18n (en/ru), Tailwi
   stores/         auth (SSE), deck (queue, trail, decisions, undo; its parts in stores/deck/: view = kind/role/prefs,
                   rewind = cursor, writes = one at a time + settled, prefetch = 8 ahead), sync (list sync SSE),
                   admins (successor candidates), apply (SSE), ui
-  components/     SwipeDeck (pointer swipe + fly-out), ChannelCard, PulseChart, AppHeader…; BaseDialog = every modal's
+  components/     SwipeDeck (pointer swipe + fly-out), ChannelCard, PulseChart, AppHeader…; deck/ = the deck screen's
+                  parts (DeckKeys: keycaps / phone buttons, DeckZones, DeckSyncing, DeckEmpty; their labels by role in
+                  composables/useDeckKeys, the "+1" chip in useProgressChip); BaseDialog = every modal's
                   overlay: Esc/click outside (`dismissible`), Tab kept inside (`inert` parts skipped), focus back on close
-  views/          Login, Deck (3 columns), Review, Apply (avatar deck animation), Results
+  views/          Login, Deck (the stage; its parts in components/deck/), Review, Apply (the stack), Results
   utils/color.ts  dominant avatar colour → --ch/--ch2 CSS vars (useChannelColor composable)
 ```
 
