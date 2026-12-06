@@ -60,4 +60,46 @@ describe('PhoneAccessDialog', () => {
     expect(qrAsked).toBe(2)
     wrapper.unmount()
   })
+
+  it('lets the phone in by the code typed in, the fourth digit sending it', async () => {
+    const waiting = {
+      ...STATE,
+      pairing: {
+        url: 'http://192.168.1.2:8765/pair/abcdefgh',
+        qr: 'x',
+        expires_at: new Date(Date.now() + 120_000).toISOString(),
+        request: { name: 'Pixel 8 · Firefox', ip: '192.168.1.41' },
+      },
+    }
+    const sent: unknown[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (request: Request) => {
+        if (new URL(request.url).pathname === '/api/network/pairing/approve') {
+          sent.push(await request.json())
+          const body = { ok: false, type: 'pairing_code_wrong', message: 'No', attempts_left: 2 }
+          return new Response(JSON.stringify(body), { status: 400 })
+        }
+        return new Response(JSON.stringify(waiting))
+      }),
+    )
+    const wrapper = mount(PhoneAccessDialog, { global: { plugins: [i18n] } })
+    await flushPromises()
+    // Nothing to click "yes" on
+    expect(wrapper.find('[role="alertdialog"] .btn.primary').exists()).toBe(false)
+    const input = wrapper.get('input[inputmode="numeric"]')
+
+    await input.setValue('47a1')
+    expect(sent).toEqual([])
+    await input.setValue('47185')
+    await flushPromises()
+
+    expect(sent).toEqual([{ code: '4718' }])
+    expect(wrapper.findAll('.cell.bad').map((c) => c.text())).toEqual(['4', '7', '1', '8'])
+    expect(wrapper.get('[role="alert"]').text()).toContain('2')
+    // The next digit starts over
+    await input.setValue('1')
+    expect(wrapper.find('.cell.bad').exists()).toBe(false)
+    wrapper.unmount()
+  })
 })

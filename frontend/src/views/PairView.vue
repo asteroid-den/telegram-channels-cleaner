@@ -138,7 +138,7 @@ async function sendCode() {
       </div>
       <div class="spinner mt-10" />
       <div class="mt-3 text-[13px] text-faint">{{ t('pair.waiting') }}</div>
-      <p class="mt-10 text-[12.5px] text-faint">{{ t('pair.otherCode') }}</p>
+      <p class="mt-10 text-[12.5px] text-faint">{{ t('pair.codeNote') }}</p>
     </template>
 
     <template v-else-if="view.kind === 'taken'">
