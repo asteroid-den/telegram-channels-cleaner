@@ -168,9 +168,10 @@ Safety (2026-11-20, after an audit run from the mercury session):
   QR: an unpaired phone on the app's address gets "This phone isn't connected" with the code's field right on the
   page (no button, not focused on its own; a bottom sheet ended up behind the keyboard in Firefox); the eighth
   character claims it like the link would, Enter again.
-  Pairing: the computer shows a QR link (2 min, one claim) + 4-digit code; the
-  phone that claims it gets its cookie at once, valid only after the user approves it *on the computer* with the
-  same code on both screens (a second claim: 409 `pairing_taken`). The enabled flag is an app-wide setting
+  Pairing: the computer shows a QR link (2 min, one claim); the
+  phone that claims it gets its cookie at once and a 4-digit code made for that claim, shown on the phone only; the
+  cookie counts once the user types that code into the cells on the computer (the 4th digit sends it, no "yes" button;
+  3 wrong codes, `pairing_code_wrong` with `attempts_left`, spend the link; a second claim: 409 `pairing_taken`). The enabled flag is an app-wide setting
   (`settings.account_id = 0`) and comes back on start. Disconnecting a device or turning access off kicks their
   open SSE streams at once (`network.kicked`); a disconnected device's streams send `revoked` first, and the phone
   goes to `/pair` at once (turning access off sends none: the device stays paired, the phone shows it offline). SSE pings every 3 s as a real `ping` event (a comment line never
