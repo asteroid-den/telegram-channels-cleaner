@@ -11,12 +11,21 @@ export class ApiError extends Error {
   /** What the UI acts on: flood_wait, apply_job_running, invalid_code… (TYPE of the backend's error class) */
   readonly type: string
   readonly retryAfter: number | null
+  /** A wrong pairing code: tries left before the link is spent. */
+  readonly attemptsLeft: number | null
 
-  constructor(status: number, type: string, message: string, retryAfter: number | null = null) {
+  constructor(
+    status: number,
+    type: string,
+    message: string,
+    retryAfter: number | null = null,
+    attemptsLeft: number | null = null,
+  ) {
     super(message)
     this.status = status
     this.type = type
     this.retryAfter = retryAfter
+    this.attemptsLeft = attemptsLeft
   }
 }
 
@@ -73,6 +82,7 @@ export async function unwrap<D>(pending: Promise<Answer<D>>): Promise<D> {
     err?.type ?? 'http_error',
     err?.reason ? `${message}: ${err.reason}` : message,
     err?.retry_after ?? null,
+    err?.attempts_left ?? null,
   )
 }
 

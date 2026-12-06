@@ -90,6 +90,11 @@ class PairingClaimRequest(BaseModel):
     token: str = Field(max_length=128)
 
 
+class PairingApproveRequest(BaseModel):
+    #: the code the phone shows, typed in on the computer
+    code: str = Field(pattern=r"^\d{4}$")
+
+
 class DeviceRequest(BaseModel):
     name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=64)]
 
@@ -303,8 +308,6 @@ class Pairing(BaseModel):
     url: str
     #: what the QR code says: the same link through the pairing page, or the link itself
     qr: str
-    #: the same code shows on the phone that opened the link
-    code: str
     expires_at: datetime
     request: PairingRequest | None
 
@@ -330,6 +333,8 @@ class ErrorResponse(BaseModel):
     reason: str | None = None
     retry_after: int | None = None
     channel_id: int | None = None
+    #: a wrong pairing code: tries left before the link is spent
+    attempts_left: int | None = None
     details: list[ErrorDetail] | None = None
 
 
@@ -430,7 +435,7 @@ class NetworkResponse(OkResponse):
 class PairingResponse(OkResponse):
     #: waiting for the user's yes on the computer, or paired: the app is open to this device now
     status: Literal["waiting", "paired"]
-    #: to compare with the computer's, while waiting
+    #: to type in on the computer, while waiting
     code: str | None
     #: the computer's name, so the phone can tell which one it is pairing with
     computer: str

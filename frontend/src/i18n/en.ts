@@ -92,8 +92,7 @@ export default {
     toggleOffPaired: 'Off: connected devices wait until it is on again',
     step1: 'Connect the phone to the same Wi-Fi network',
     step2: 'Point its camera at the QR code',
-    step3:
-      'A code shows up here once the phone opens the link: connect it if the phone shows the same code',
+    step3: 'The phone opens the link and shows a code: type it in here',
     publicNetwork:
       'An open or public network (a café, a hotel)? Better not: there other devices see the app too, though they can’t get in.',
     qrOff: 'Turn on access from the network to get a QR code',
@@ -102,10 +101,14 @@ export default {
     expiresIn: 'One-time link · {time} left',
     showDevices: 'Connected devices: {n}',
     requestTitle: 'Connect {name}?',
-    requestText:
-      '{ip} opened the link from the QR code. Connect it only if the phone shows the same code:',
+    requestText: '{ip} opened the link from the QR code. Type in the code the phone shows:',
+    codeLabel: 'Code from the phone',
+    codeHint: 'The fourth digit connects the phone',
+    codeWrong:
+      'That isn’t the code. {n} try left, then the link burns | That isn’t the code. {n} tries left, then the link burns',
+    codeSpent:
+      'The code was wrong three times, so that link no longer works. Here is a new QR code.',
     reject: 'Not my phone',
-    approve: 'Connect',
     paired: '{name} is connected',
     shared: 'Cards and decisions are shared: carry on from any device, they all see the same.',
     devices: 'Connected devices',
@@ -131,11 +134,12 @@ export default {
     },
   },
   pair: {
-    waitingTitle: 'Confirm on the computer',
-    waitingText: 'Channels Cleaner on {computer} shows the same code: press “Connect” there.',
-    code: 'Code',
-    waiting: 'Waiting for the answer…',
-    otherCode: 'Is the code on the computer different? It isn’t your computer: close this page.',
+    waitingTitle: 'Type the code in on the computer',
+    waitingText:
+      'Channels Cleaner on {computer} asks for this code. The phone connects as soon as it’s typed in.',
+    code: 'Code for the computer',
+    waiting: 'Waiting for the computer…',
+    codeNote: 'Only this phone knows the code: the computer doesn’t have it until you type it in.',
     deniedTitle: 'Not connected',
     deniedText: 'The computer turned it down, or the link ran out (2 minutes).',
     unpairedTitle: 'This phone isn’t connected',

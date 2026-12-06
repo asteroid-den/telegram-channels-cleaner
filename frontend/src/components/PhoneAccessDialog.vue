@@ -105,12 +105,51 @@ function toggle() {
   if (state.value) void act(() => network.setEnabled(!state.value!.enabled))
 }
 
-async function approve() {
+/** The code the phone shows, typed in here: the fourth digit sends it. */
+const typed = ref('')
+/** The last code sent was wrong: it stays in red cells until the next digit. */
+const wrong = ref<{ code: string; left: number } | null>(null)
+const wrongText = computed(() => wrong.value && t('phone.codeWrong', wrong.value.left))
+const codeInput = useTemplateRef<HTMLInputElement>('codeInput')
+const codeFocused = ref(false)
+/** Three wrong codes spent the last link: said by the new QR until a phone opens it. */
+const spent = ref(false)
+
+// A new phone at the prompt starts from empty cells
+watch(request, (now) => {
+  typed.value = ''
+  wrong.value = null
+  if (now) spent.value = false
+})
+
+function onCode(event: Event) {
+  const input = event.target as HTMLInputElement
+  typed.value = input.value.replace(/\D/g, '').slice(0, 4)
+  input.value = typed.value
+  if (typed.value) wrong.value = null
+  if (typed.value.length === 4) void approve(typed.value)
+}
+
+async function approve(code: string) {
   const name = request.value?.name ?? null
-  await act(network.approve)
-  if (!failure.value) {
+  busy.value = true
+  failure.value = null
+  try {
+    await network.approve(code)
     justPaired.value = name
     mode.value = 'devices'
+  } catch (err) {
+    typed.value = ''
+    const left =
+      err instanceof ApiError && err.type === 'pairing_code_wrong' ? err.attemptsLeft : null
+    // The third wrong one spent the link: the prompt goes, a new QR comes, and it says why
+    if (left) wrong.value = { code, left }
+    else if (left === 0) spent.value = true
+    else failure.value = err instanceof Error ? err.message : String(err)
+  } finally {
+    busy.value = false
+    await nextTick()
+    codeInput.value?.focus()
   }
 }
 
@@ -226,6 +265,13 @@ const base = useTemplateRef<InstanceType<typeof BaseDialog>>('base')
           class="flex flex-col items-center justify-center gap-3 border-t border-border bg-surface-2 p-6 md:border-t-0 md:border-l"
         >
           <template v-if="state?.enabled">
+            <p
+              v-if="spent"
+              class="max-w-[230px] text-center text-[12.5px] text-danger"
+              role="alert"
+            >
+              {{ t('phone.codeSpent') }}
+            </p>
             <QrCode :value="pairing?.qr ?? null" :size="196" plain />
             <!-- When the camera won't open it, or the page it goes through doesn't load: the phone opens the app's
                  address and types this in on the pairing screen -->
@@ -363,13 +409,12 @@ const base = useTemplateRef<InstanceType<typeof BaseDialog>>('base')
       enter-active-class="transition duration-200 ease-out"
       leave-to-class="opacity-0 scale-[.97]"
       leave-active-class="transition duration-100 ease-in"
-      @after-enter="(el) => (el as HTMLElement).focus()"
+      @after-enter="codeInput?.focus()"
       @after-leave="base?.focusIn()"
     >
-      <!-- Focused itself, not on "Connect": Enter must not let a stranger in -->
+      <!-- Nothing to click "yes" on: only the code from the phone in the user's hand lets it in -->
       <div
         v-if="ready && mode === 'pair' && request && pairing"
-        tabindex="-1"
         role="alertdialog"
         aria-modal="true"
         :aria-label="t('phone.requestTitle', { name: request.name })"
@@ -386,23 +431,39 @@ const base = useTemplateRef<InstanceType<typeof BaseDialog>>('base')
         <p class="mb-4 text-[13.5px] leading-relaxed text-muted">
           {{ t('phone.requestText', { ip: request.ip ?? '?' }) }}
         </p>
-        <div class="flex justify-center gap-2">
+        <!-- One real input over four drawn cells: typing, pasting, the phone's one-time-code fill all just work -->
+        <label class="relative mx-auto flex w-fit justify-center gap-2">
           <span
-            v-for="(digit, i) in pairing.code"
+            v-for="i in 4"
             :key="i"
-            class="flex h-14 w-11 items-center justify-center rounded-[10px] border border-border-2 bg-bg font-mono text-[26px] font-bold"
-            >{{ digit }}</span
+            class="cell"
+            :class="{
+              bad: wrong,
+              on: codeFocused && !busy && !wrong && i - 1 === Math.min(typed.length, 3),
+            }"
+            >{{ wrong ? wrong.code[i - 1] : typed[i - 1] }}</span
           >
-        </div>
-        <div class="mt-5 grid grid-cols-2 gap-2.5">
-          <button class="btn danger" :disabled="busy" @click="act(network.reject)">
-            {{ t('phone.reject') }}
-          </button>
-          <button class="btn primary" :disabled="busy" @click="approve">
-            {{ t('phone.approve') }}
-          </button>
-        </div>
-        <p v-if="failure" class="mt-3 text-[13px] text-danger">{{ failure }}</p>
+          <input
+            ref="codeInput"
+            class="absolute inset-0 cursor-default opacity-0"
+            inputmode="numeric"
+            autocomplete="one-time-code"
+            maxlength="4"
+            :aria-label="t('phone.codeLabel')"
+            :aria-invalid="!!wrong"
+            :disabled="busy"
+            :value="typed"
+            @input="onCode"
+            @focus="codeFocused = true"
+            @blur="codeFocused = false"
+          />
+        </label>
+        <p v-if="wrongText" class="mt-3 text-[13px] text-danger" role="alert">{{ wrongText }}</p>
+        <p v-else-if="failure" class="mt-3 text-[13px] text-danger">{{ failure }}</p>
+        <p v-else class="mt-3 text-[12.5px] text-faint">{{ t('phone.codeHint') }}</p>
+        <button class="btn danger mt-5 w-full" :disabled="busy" @click="act(network.reject)">
+          {{ t('phone.reject') }}
+        </button>
       </div>
     </Transition>
   </BaseDialog>
@@ -458,6 +519,30 @@ const base = useTemplateRef<InstanceType<typeof BaseDialog>>('base')
   border-color: transparent;
   background: var(--text);
   color: var(--bg);
+}
+.cell {
+  display: flex;
+  height: 3.5rem;
+  width: 2.75rem;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10px;
+  border: 1px solid var(--border-2);
+  background: var(--bg);
+  font-family: var(--font-mono);
+  font-size: 26px;
+  font-weight: 700;
+  transition:
+    border-color 0.12s,
+    box-shadow 0.12s;
+}
+.cell.on {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent);
+}
+.cell.bad {
+  border-color: var(--danger);
+  color: var(--danger);
 }
 .btn.danger {
   color: var(--danger);

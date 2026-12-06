@@ -55,7 +55,7 @@ export const useNetworkStore = defineStore('network', () => {
     setEnabled: (enabled: boolean) => call(api.PUT('/api/network', { body: { enabled } })),
     newPairing: () => call(api.POST('/api/network/pairing')),
     cancelPairing: () => call(api.DELETE('/api/network/pairing')),
-    approve: () => call(api.POST('/api/network/pairing/approve')),
+    approve: (code: string) => call(api.POST('/api/network/pairing/approve', { body: { code } })),
     reject: () => call(api.POST('/api/network/pairing/reject')),
     rename: (id: number, name: string) =>
       call(

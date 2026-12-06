@@ -2,11 +2,12 @@
 
 The app's own listener stays on 127.0.0.1 and is trusted as before (the guard checks Host and Origin). The one in
 the network is started only when the user turns it on, serves the same app, and marks its requests: the guard lets
-them through only with the cookie of a paired device. Pairing: the computer shows a QR with a one-time link and a
-4-digit code; the phone that opens the link gets a cookie at once, but it counts only after the user approves that
-phone on the computer. The code doesn't tell phones apart (whoever opens the link sees it); what keeps a stranger
-who caught the QR out is that the link takes one claim (the user's own phone then gets `pairing_taken`, a sign
-something is wrong) and that the computer names the phone and its address before the user says yes.
+them through only with the cookie of a paired device. Pairing: the computer shows a QR with a one-time link; the
+phone that opens the link gets a cookie at once and a 4-digit code, but the cookie counts only once the user types
+that code in on the computer. The link takes one claim (the user's own phone then gets `pairing_taken`, a sign
+something is wrong), and a stranger who caught the QR and claimed it first has a code the user can't know: the user
+types what their own phone shows, it doesn't match, and three wrong codes spend the link. A click on "yes" alone
+could have let the stranger in.
 
 It's plain http: anyone on the same Wi-Fi could read what goes over it. So what sends Telegram secrets or can't be
 taken back is done on the computer only (`computer_only` in api/dependencies.py), and access turned on in one
@@ -37,6 +38,7 @@ from channels_cleaner.api.errors import (
     DeviceNotFound,
     NetworkAccessOff,
     NetworkUnavailable,
+    PairingCodeWrong,
     PairingNotFound,
     PairingTaken,
 )
@@ -64,6 +66,8 @@ PAIRING_TTL = timedelta(minutes=2)
 # takes one claim, and the device it lets in still needs the user's yes on the computer.
 TOKEN_ALPHABET = "abcdefghijkmnpqrstuvwxyz23456789"  # noqa: S105 - characters, not a secret
 TOKEN_LENGTH = 8
+#: wrong codes typed on the computer before the link is spent
+CODE_ATTEMPTS = 3
 
 #: how often a device's last visit is written down: every request would be a write
 SEEN_EVERY = timedelta(minutes=1)
@@ -149,9 +153,11 @@ class PairingRequest:
 @dataclass(slots=True)
 class Pairing:
     token: str
-    code: str
     expires_at: datetime
     request: PairingRequest | None = None
+    #: made when a phone claims the link and shown on that phone only: the user types it in on the computer
+    code: str | None = None
+    attempts_left: int = CODE_ATTEMPTS
 
     @property
     def expired(self) -> bool:
@@ -237,7 +243,6 @@ class NetworkService:
             and {
                 "url": f"{self.url}/pair/{pairing.token}",
                 "qr": self.qr_link(pairing.token),
-                "code": pairing.code,
                 "expires_at": pairing.expires_at.isoformat(),
                 "request": pairing.request and {"name": pairing.request.name, "ip": pairing.request.ip},
             },
@@ -392,7 +397,6 @@ class NetworkService:
 
         self.pairing = Pairing(
             token="".join(secrets.choice(TOKEN_ALPHABET) for _ in range(TOKEN_LENGTH)),
-            code=f"{secrets.randbelow(10_000):04d}",
             expires_at=utc_now() + PAIRING_TTL,
         )
         self.publish()
@@ -408,7 +412,7 @@ class NetworkService:
         return self.pairing
 
     def claim(self, token: str, user_agent: str, ip: str | None) -> tuple[str, str]:
-        """The phone opened the link: it gets its cookie now, valid once the user approves it. Returns both."""
+        """The phone opened the link: it gets its cookie now, valid once the user types in the code it gets too."""
         pairing = self.live_pairing()
 
         if not secrets.compare_digest(token, pairing.token):
@@ -424,10 +428,11 @@ class NetworkService:
             ip=ip,
             token_hash=token_hash(cookie),
         )
+        pairing.code = code = f"{secrets.randbelow(10_000):04d}"
         # Time to walk over to the computer and approve it
         pairing.expires_at = max(pairing.expires_at, utc_now() + PAIRING_TTL)
         self.publish()
-        return cookie, pairing.code
+        return cookie, code
 
     def waiting(self, token: str | None) -> Pairing | None:
         """The pairing this cookie waits on, if it does."""
@@ -438,12 +443,23 @@ class NetworkService:
 
         return pairing if secrets.compare_digest(pairing.request.token_hash, token_hash(token)) else None
 
-    async def approve(self) -> None:
+    async def approve(self, code: str) -> None:
+        """The user typed in the code their phone shows. Three wrong ones spend the link."""
         pairing = self.live_pairing()
         request = pairing.request
 
-        if request is None:
+        if request is None or pairing.code is None:
             raise PairingNotFound
+
+        if not secrets.compare_digest(code, pairing.code):
+            pairing.attempts_left -= 1
+
+            if pairing.attempts_left <= 0:
+                log.warning("Pairing refused: wrong code typed %d times", CODE_ATTEMPTS)
+                self.pairing = None
+
+            self.publish()
+            raise PairingCodeWrong(attempts_left=pairing.attempts_left)
 
         now = utc_now()
 
