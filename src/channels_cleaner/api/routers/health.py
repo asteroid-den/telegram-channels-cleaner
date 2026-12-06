@@ -9,4 +9,10 @@ router = APIRouter(tags=["health"])
 
 @router.get("/health", responses=errors.error_responses())
 async def get_health(ctx: ContextDep) -> models.HealthResponse:
-    return models.HealthResponse(version=__version__, mock=ctx.settings.mock)
+    settings = ctx.settings
+    return models.HealthResponse(
+        version=__version__,
+        mock=settings.mock,
+        apply_delay_min=settings.apply_delay_min,
+        apply_delay_max=settings.apply_delay_max,
+    )

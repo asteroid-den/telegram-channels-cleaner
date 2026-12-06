@@ -336,6 +336,9 @@ class ErrorResponse(BaseModel):
 class HealthResponse(OkResponse):
     version: str
     mock: bool
+    #: the pause between two applied actions, seconds (CC_APPLY_DELAY_MIN/MAX): what the review's estimate counts on
+    apply_delay_min: float
+    apply_delay_max: float
 
 
 class AuthStateResponse(OkResponse):

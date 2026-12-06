@@ -1401,6 +1401,10 @@ export interface components {
             version: string;
             /** Mock */
             mock: boolean;
+            /** Apply Delay Min */
+            apply_delay_min: number;
+            /** Apply Delay Max */
+            apply_delay_max: number;
         };
         /** HostNotAllowedError */
         HostNotAllowedError: {
