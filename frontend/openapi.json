@@ -4083,7 +4083,18 @@
           "network"
         ],
         "summary": "Post Approve Pairing",
+        "description": "Lets the waiting phone in, given the code it shows; three wrong codes spend the link.",
         "operationId": "post_approve_pairing_api_network_pairing_approve_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PairingApproveRequest"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -4162,6 +4173,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/PairingNotFoundError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PairingCodeWrongError"
                 }
               }
             }
@@ -6392,6 +6413,17 @@
             ],
             "title": "Channel Id"
           },
+          "attempts_left": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attempts Left"
+          },
           "details": {
             "anyOf": [
               {
@@ -7037,10 +7069,6 @@
             "type": "string",
             "title": "Qr"
           },
-          "code": {
-            "type": "string",
-            "title": "Code"
-          },
           "expires_at": {
             "type": "string",
             "format": "date-time",
@@ -7061,11 +7089,24 @@
         "required": [
           "url",
           "qr",
-          "code",
           "expires_at",
           "request"
         ],
         "title": "Pairing"
+      },
+      "PairingApproveRequest": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "pattern": "^\\d{4}$",
+            "title": "Code"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code"
+        ],
+        "title": "PairingApproveRequest"
       },
       "PairingClaimRequest": {
         "properties": {
@@ -7080,6 +7121,36 @@
           "token"
         ],
         "title": "PairingClaimRequest"
+      },
+      "PairingCodeWrongError": {
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "const": false,
+            "title": "Ok",
+            "default": false
+          },
+          "type": {
+            "type": "string",
+            "const": "pairing_code_wrong",
+            "title": "Type",
+            "default": "pairing_code_wrong"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "default": "That isn't the code the phone shows"
+          },
+          "attempts_left": {
+            "type": "integer",
+            "title": "Attempts Left"
+          }
+        },
+        "type": "object",
+        "required": [
+          "attempts_left"
+        ],
+        "title": "PairingCodeWrongError"
       },
       "PairingNotFoundError": {
         "properties": {

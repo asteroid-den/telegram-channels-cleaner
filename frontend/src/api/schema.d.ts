@@ -621,7 +621,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Post Approve Pairing */
+        /**
+         * Post Approve Pairing
+         * @description Lets the waiting phone in, given the code it shows; three wrong codes spend the link.
+         */
         post: operations["post_approve_pairing_api_network_pairing_approve_post"];
         delete?: never;
         options?: never;
@@ -1347,6 +1350,8 @@ export interface components {
             retry_after?: number | null;
             /** Channel Id */
             channel_id?: number | null;
+            /** Attempts Left */
+            attempts_left?: number | null;
             /** Details */
             details?: components["schemas"]["ErrorDetail"][] | null;
         };
@@ -1710,8 +1715,6 @@ export interface components {
             url: string;
             /** Qr */
             qr: string;
-            /** Code */
-            code: string;
             /**
              * Expires At
              * Format: date-time
@@ -1719,10 +1722,37 @@ export interface components {
             expires_at: string;
             request: components["schemas"]["PairingRequest"] | null;
         };
+        /** PairingApproveRequest */
+        PairingApproveRequest: {
+            /** Code */
+            code: string;
+        };
         /** PairingClaimRequest */
         PairingClaimRequest: {
             /** Token */
             token: string;
+        };
+        /** PairingCodeWrongError */
+        PairingCodeWrongError: {
+            /**
+             * Ok
+             * @default false
+             * @constant
+             */
+            ok: false;
+            /**
+             * Type
+             * @default pairing_code_wrong
+             * @constant
+             */
+            type: "pairing_code_wrong";
+            /**
+             * Message
+             * @default That isn't the code the phone shows
+             */
+            message: string;
+            /** Attempts Left */
+            attempts_left: number;
         };
         /** PairingNotFoundError */
         PairingNotFoundError: {
@@ -5019,7 +5049,11 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PairingApproveRequest"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -5028,6 +5062,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["NetworkResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PairingCodeWrongError"];
                 };
             };
             /** @description Unauthorized */

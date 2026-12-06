@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import re
 import socket
 from dataclasses import dataclass
 from datetime import timedelta
@@ -100,16 +101,16 @@ async def turn_on(computer: httpx.AsyncClient) -> dict[str, object]:
 
 
 async def pair(setup: Setup, phone: httpx.AsyncClient) -> str:
-    """The whole pairing: the QR on the computer, the link on the phone, the yes on the computer. Returns the code."""
+    """The whole pairing: the QR on the computer, the link on the phone, its code typed on the computer. Returns it."""
     pairing = (await setup.computer.post("/api/network/pairing")).json()["pairing"]
     token = pairing["url"].rsplit("/", 1)[1]
 
     r = await phone.post("/api/pairing/claim", json={"token": token})
 
     assert r.status_code == 200, r.text
-    assert r.json()["code"] == pairing["code"]
-    assert (await setup.computer.post("/api/network/pairing/approve")).status_code == 200
-    return pairing["code"]
+    code = r.json()["code"]
+    assert (await setup.computer.post("/api/network/pairing/approve", json={"code": code})).status_code == 200
+    return code
 
 
 async def test_the_toggle_starts_and_stops_listening_in_the_network(setup: Setup) -> None:
@@ -130,7 +131,7 @@ async def test_the_toggle_starts_and_stops_listening_in_the_network(setup: Setup
             await outside.get("/api/health")
 
 
-async def test_a_phone_is_let_in_only_after_the_yes_on_the_computer(setup: Setup) -> None:
+async def test_a_phone_is_let_in_only_with_its_code_typed_on_the_computer(setup: Setup) -> None:
     await turn_on(setup.computer)
     pairing = (await setup.computer.post("/api/network/pairing")).json()["pairing"]
     token = pairing["url"].removeprefix(f"http://{setup.address}/pair/")
@@ -140,7 +141,8 @@ async def test_a_phone_is_let_in_only_after_the_yes_on_the_computer(setup: Setup
     # A phone paired already opens the app through the same page, the address alone after `#`
     state = await get_json(setup.computer, "/api/network")
     assert state["open_qr"] == f"{setup.ctx.settings.pairing_page}#{setup.address}"
-    assert len(pairing["code"]) == 4
+    # The code is the phone's to show: the computer never has it to display
+    assert "code" not in pairing
 
     async with setup.phone() as phone:
         assert (await phone.get("/api/auth/state")).status_code == 401
@@ -149,17 +151,22 @@ async def test_a_phone_is_let_in_only_after_the_yes_on_the_computer(setup: Setup
 
         r = await phone.post("/api/pairing/claim", json={"token": pairing["url"].rsplit("/", 1)[1]})
 
-        assert r.json() == {"ok": True, "status": "waiting", "code": pairing["code"], "computer": socket.gethostname()}
+        code = r.json()["code"]
+        assert re.fullmatch(r"\d{4}", code)
+        assert r.json() == {"ok": True, "status": "waiting", "code": code, "computer": socket.gethostname()}
         cookie = r.headers["set-cookie"].lower()
         assert "httponly" in cookie
         assert "samesite=strict" in cookie
         # Holding the cookie is not enough yet
         assert (await phone.get("/api/auth/state")).status_code == 401
-        assert (await get_json(phone, "/api/pairing"))["status"] == "waiting"
+        assert (await get_json(phone, "/api/pairing"))["code"] == code
         request = (await get_json(setup.computer, "/api/network"))["pairing"]["request"]
         assert request == {"name": "iPhone · Safari", "ip": "192.168.1.41"}
 
-        assert (await setup.computer.post("/api/network/pairing/approve")).status_code == 200
+        # A click alone lets nobody in
+        r = await setup.computer.post("/api/network/pairing/approve", json={})
+        assert r.status_code == 422
+        assert (await setup.computer.post("/api/network/pairing/approve", json={"code": code})).status_code == 200
 
         assert (await get_json(phone, "/api/pairing"))["status"] == "paired"
         assert (await phone.get("/api/auth/state")).status_code == 200
@@ -194,6 +201,27 @@ async def test_a_link_works_once_and_not_for_long(setup: Setup) -> None:
         assert (r.status_code, r.json()["type"]) == (404, "pairing_not_found")
 
     assert (await get_json(setup.computer, "/api/network"))["pairing"] is None
+
+
+async def test_three_wrong_codes_spend_the_link(setup: Setup) -> None:
+    await turn_on(setup.computer)
+    pairing = (await setup.computer.post("/api/network/pairing")).json()["pairing"]
+
+    async with setup.phone() as phone:
+        r = await phone.post("/api/pairing/claim", json={"token": pairing["url"].rsplit("/", 1)[1]})
+        wrong = f"{(int(r.json()['code']) + 1) % 10_000:04d}"
+
+        for left in (2, 1, 0):
+            r = await setup.computer.post("/api/network/pairing/approve", json={"code": wrong})
+            assert (r.status_code, r.json()["type"], r.json()["attempts_left"]) == (400, "pairing_code_wrong", left)
+
+        assert (await get_json(setup.computer, "/api/network"))["pairing"] is None
+        r = await phone.get("/api/pairing")
+        assert (r.status_code, r.json()["type"]) == (401, "device_not_paired")
+        r = await setup.computer.post("/api/network/pairing/approve", json={"code": wrong})
+        assert (r.status_code, r.json()["type"]) == (404, "pairing_not_found")
+
+    assert (await get_json(setup.computer, "/api/network"))["devices"] == []
 
 
 async def test_a_rejected_phone_stays_out(setup: Setup) -> None:

@@ -230,6 +230,14 @@ class PairingNotFound(NotFound):
 
 
 @dataclass
+class PairingCodeWrong(BadRequest):
+    TYPE = "pairing_code_wrong"
+    MESSAGE = "That isn't the code the phone shows"
+    #: tries left before the link is spent (0: show a new QR code)
+    attempts_left: int
+
+
+@dataclass
 class PairingTaken(Conflict):
     TYPE = "pairing_taken"
     MESSAGE = "Another device already opened this link; show a new QR code on the computer"

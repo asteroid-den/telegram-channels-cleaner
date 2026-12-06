@@ -58,9 +58,10 @@ async def delete_pairing(ctx: ContextDep) -> models.NetworkResponse:
     return state(ctx)
 
 
-@router.post("/pairing/approve", responses=errors.error_responses(*PAIRING))
-async def post_approve_pairing(ctx: ContextDep) -> models.NetworkResponse:
-    await ctx.network.approve()
+@router.post("/pairing/approve", responses=errors.error_responses(*PAIRING, errors.PairingCodeWrong))
+async def post_approve_pairing(body: models.PairingApproveRequest, ctx: ContextDep) -> models.NetworkResponse:
+    """Lets the waiting phone in, given the code it shows; three wrong codes spend the link."""
+    await ctx.network.approve(body.code)
     return state(ctx)
 
 
